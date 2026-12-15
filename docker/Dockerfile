@@ -41,10 +41,10 @@ RUN set -eux; \
     tar -C / -Jxpf /tmp/s6-noarch.tar.xz; \
     tar -C / -Jxpf /tmp/s6-arch.tar.xz
 
-# 阶段 5：pip 基础工具
+# 阶段 5：pip 基础工具（锁定到与 requirements 同期版本，新版 setuptools 会编译不过老包）
 RUN set -eux; \
-    pip install --no-cache-dir --upgrade pip setuptools wheel -i ${PYPI_MIRROR}; \
-    pip install --no-cache-dir cython -i ${PYPI_MIRROR}
+    pip install --no-cache-dir "pip==23.0.1" "setuptools==67.6.1" "wheel==0.38.4" -i ${PYPI_MIRROR}; \
+    pip install --no-cache-dir "cython==0.29.36" -i ${PYPI_MIRROR}
 
 # 阶段 6：主程序依赖
 RUN set -eux; pip install --no-cache-dir -r /tmp/requirements.txt -i ${PYPI_MIRROR}
