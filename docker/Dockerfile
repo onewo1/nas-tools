@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # NAStool 3.2.2 自建镜像
-# 源码来源：https://github.com/onewo1/nas-tools  (master)
+# 源码来源：https://github.com/onewo1/nas-tools
 FROM alpine:3.17 AS Builder
 
 ARG S6_OVERLAY_VERSION=3.1.6.2
@@ -10,6 +10,7 @@ ARG GIT_BRANCH=master
 # 依赖清单取自构建上下文，不再访问已于 2023 年删除的上游仓库
 COPY requirements.txt package_list.txt /tmp/
 
+# 阶段 1：系统软件包
 RUN sed -i "s#dl-cdn.alpinelinux.org#mirrors.ustc.edu.cn#g" /etc/apk/repositories \
     && apk add --no-cache --virtual .build-deps \
         libffi-dev \
@@ -21,28 +22,45 @@ RUN sed -i "s#dl-cdn.alpinelinux.org#mirrors.ustc.edu.cn#g" /etc/apk/repositorie
         xz \
         unzip \
         netcat-openbsd \
-        $(grep -v '^s6-overlay' /tmp/package_list.txt | tr '\n' ' ') \
-    && ln -sf /usr/bin/python3 /usr/bin/python \
-    && curl -fsSL https://rclone.org/install.sh | bash \
-    && ARCH=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/') \
-    && curl -fsSL "https://dl.min.io/client/mc/release/linux-${ARCH}/mc" --create-dirs -o /usr/bin/mc \
-    && chmod +x /usr/bin/mc \
-    && curl -fsSL -o /tmp/s6-overlay-noarch.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz" \
-    && curl -fsSL -o /tmp/s6-overlay-arch.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-$(uname -m).tar.xz" \
-    && tar -C / -Jxpf /tmp/s6-overlay-noarch.tar.xz \
-    && tar -C / -Jxpf /tmp/s6-overlay-arch.tar.xz \
-    && pip install --upgrade pip setuptools wheel -i ${PYPI_MIRROR} \
-    && pip install cython -i ${PYPI_MIRROR} \
-    && pip install -r /tmp/requirements.txt -i ${PYPI_MIRROR} \
-    && pip install --no-deps -i ${PYPI_MIRROR} \
+        $(grep -v '^s6-overlay' /tmp/package_list.txt | xargs) \
+    && ln -sf /usr/bin/python3 /usr/bin/python
+
+# 阶段 2：rclone
+RUN set -eux; curl -fsSL https://rclone.org/install.sh | bash
+
+# 阶段 3：minio 客户端 mc
+RUN set -eux; \
+    ARCH=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/'); \
+    curl -fsSL "https://dl.min.io/client/mc/release/linux-${ARCH}/mc" --create-dirs -o /usr/bin/mc; \
+    chmod +x /usr/bin/mc
+
+# 阶段 4：s6-overlay（官方 release，按架构下载）
+RUN set -eux; \
+    curl -fsSL -o /tmp/s6-noarch.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz"; \
+    curl -fsSL -o /tmp/s6-arch.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-$(uname -m).tar.xz"; \
+    tar -C / -Jxpf /tmp/s6-noarch.tar.xz; \
+    tar -C / -Jxpf /tmp/s6-arch.tar.xz
+
+# 阶段 5：pip 基础工具
+RUN set -eux; \
+    pip install --no-cache-dir --upgrade pip setuptools wheel -i ${PYPI_MIRROR}; \
+    pip install --no-cache-dir cython -i ${PYPI_MIRROR}
+
+# 阶段 6：主程序依赖
+RUN set -eux; pip install --no-cache-dir -r /tmp/requirements.txt -i ${PYPI_MIRROR}
+
+# 阶段 7：替代原 third_party 子模块的依赖
+RUN set -eux; \
+    pip install --no-cache-dir --no-deps -i ${PYPI_MIRROR} \
         feapder \
         qbittorrent-api \
         anitopy \
         plexapi \
         transmission-rpc \
-        slack-bolt \
-    && apk del --purge .build-deps \
-    && rm -rf /tmp/* /root/.cache /var/cache/apk/*
+        slack-bolt
+
+# 阶段 8：清理编译依赖
+RUN set -eux; apk del --purge .build-deps; rm -rf /tmp/* /root/.cache /var/cache/apk/*
 
 COPY --chmod=755 docker/rootfs /
 
