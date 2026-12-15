@@ -1,0 +1,16 @@
+* text=auto eol=lf
+
+*.sh            text eol=lf
+Dockerfile      text eol=lf
+
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.webp  binary
+*.so    binary
+*.pyd   binary
+*.exe   binary
+*.dat   binary
+*.zip   binary
