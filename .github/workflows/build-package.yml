@@ -324,7 +324,9 @@ jobs:
 
   # 群晖套件：复用上面已编译好的 Linux 二进制，按架构各打一个 .spk
   synology:
-    needs: [linux-amd64, linux-arm64]
+    # amd64 必须先成功；arm64 失败时只出 x86_64 包，不整块跳过
+    needs: [linux-amd64]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-22.04
     name: Synology SPK
     steps:
@@ -338,6 +340,7 @@ jobs:
           path: bin/amd64
 
       - name: Download arm64 binary
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: linux-arm64
@@ -357,6 +360,10 @@ jobs:
           for pair in "x86_64:amd64" "armv8:arm64"; do
             ARCH=${pair%%:*}
             SRC=${pair##*:}
+            if [ ! -f "bin/${SRC}/nas-tools" ]; then
+              echo "SKIP: ${ARCH} 的二进制不存在（${SRC} 构建未成功），跳过该架构"
+              continue
+            fi
             WORK="spkbuild/${ARCH}"
             rm -rf "$WORK"
             mkdir -p "$WORK/pkg" "$WORK/scripts" "$WORK/conf"
