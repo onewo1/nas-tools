@@ -6,8 +6,9 @@ ARG TARGETARCH
 ENV NASTOOL_CONFIG=/nas-tools/config/config.yaml
 ENV py_site_packages=/usr/local/lib/python3.10/site-packages
 
-RUN python -m pip install --upgrade pip setuptools
-RUN pip install wheel cython pyinstaller==5.7.0
+RUN python -m pip install --upgrade pip
+# setuptools 81+ 移除了 pkg_resources，PyInstaller 5.7.0 启动即崩，必须锁到 67.x
+RUN pip install "setuptools==67.6.1" wheel "cython==0.29.36" pyinstaller==5.7.0
 
 WORKDIR /nas-tools
 
