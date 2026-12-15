@@ -166,8 +166,164 @@ jobs:
           path: package/dist/nas-tools
           if-no-files-found: error
 
+  # 以下三个平台在容器里构建：交叉架构 + musl 都必须靠 QEMU/buildx
+  linux-arm64:
+    runs-on: ubuntu-22.04
+    name: Linux arm64 (glibc)
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build in container
+        run: |
+          mkdir -p rootfs
+          docker buildx build \
+            --platform linux/arm64 \
+            --file ./package/builder/Dockerfile \
+            --build-arg TARGETARCH=arm64 \
+            --output type=local,dest=./rootfs \
+            .
+          ls -lh rootfs
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-arm64
+          path: rootfs/nas-tools
+          if-no-files-found: error
+
+  linux-amd64-musl:
+    runs-on: ubuntu-22.04
+    name: Linux amd64 (musl)
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build in container
+        run: |
+          mkdir -p rootfs
+          docker buildx build \
+            --platform linux/amd64 \
+            --file ./package/builder/alpine.Dockerfile \
+            --build-arg TARGETARCH=amd64 \
+            --output type=local,dest=./rootfs \
+            .
+          ls -lh rootfs
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-musl-amd64
+          path: rootfs/nas-tools
+          if-no-files-found: error
+
+  linux-arm64-musl:
+    runs-on: ubuntu-22.04
+    name: Linux arm64 (musl)
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build in container
+        run: |
+          mkdir -p rootfs
+          docker buildx build \
+            --platform linux/arm64 \
+            --file ./package/builder/alpine.Dockerfile \
+            --build-arg TARGETARCH=arm64 \
+            --output type=local,dest=./rootfs \
+            .
+          ls -lh rootfs
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-musl-arm64
+          path: rootfs/nas-tools
+          if-no-files-found: error
+
+  macos:
+    # macos-latest 已切到 arm64，这里固定 Intel runner 与原版 darwin 扩展模块保持一致
+    runs-on: macos-13
+    name: macOS x64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install wheel "pyinstaller==${PYINSTALLER_VERSION}"
+          pip install -r requirements.txt
+          pip install --no-deps ${ALT_PACKAGES}
+
+      - name: Prepare build tree
+        run: |
+          SP=$(python -c "import sysconfig; print(sysconfig.get_path('purelib'))")
+          echo "site-packages = $SP"
+
+          echo "NASTOOL_CONFIG=${{ github.workspace }}/config/config.yaml" >> "$GITHUB_ENV"
+
+          cp package/rely/hook-cn2an.py package/rely/hook-zhconv.py package/rely/hook-iso639.py "$SP/PyInstaller/hooks/"
+
+          if [ -d "$SP/setuptools/_vendor/pyparsing/diagram" ]; then
+            cp package/rely/template.jinja2 "$SP/setuptools/_vendor/pyparsing/diagram/"
+          else
+            echo "WARN: pyparsing diagram 目录不存在，跳过 template.jinja2"
+          fi
+
+          cp third_party.txt package/
+
+          for d in web config scripts; do
+            rm -rf "$SP/$d"
+            cp -r "$d" "$SP/$d"
+            echo "copied $d -> $SP/$d"
+          done
+
+          # 只保留 macOS 扩展模块
+          rm -f "$SP/web/backend/user.cp310-win_amd64.pyd" \
+                "$SP/web/backend/user.cpython-310-x86_64-linux-gnu.so" \
+                "$SP/web/backend/user.cpython-310-aarch64-linux-gnu.so"
+          ls -l "$SP/web/backend/"
+
+      - name: Build with PyInstaller
+        run: |
+          cd package
+          python -m PyInstaller --noconfirm --clean nas-tools.spec
+          ls -lh dist
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: package/dist/nas-tools
+          if-no-files-found: error
+
   release:
-    needs: [windows, linux-amd64]
+    needs: [windows, linux-amd64, linux-arm64, linux-amd64-musl, linux-arm64-musl, macos]
     runs-on: ubuntu-latest
     name: Attach to Release
     permissions:
@@ -190,10 +346,15 @@ jobs:
 
       - name: Rename
         run: |
+          V=${{ steps.version.outputs.app_version }}
           mkdir -p out
-          cp artifacts/windows/nas-tools.exe "out/nastool_win_v${{ steps.version.outputs.app_version }}.exe"
-          cp artifacts/linux-amd64/nas-tools "out/nastool_linux_amd64_v${{ steps.version.outputs.app_version }}"
-          chmod +x out/nastool_linux_amd64_*
+          cp artifacts/windows/nas-tools.exe          "out/nastool_win_v${V}.exe"
+          cp artifacts/linux-amd64/nas-tools          "out/nastool_linux_amd64_v${V}"
+          cp artifacts/linux-arm64/nas-tools          "out/nastool_linux_arm64_v${V}"
+          cp artifacts/linux-musl-amd64/nas-tools     "out/nastool_linux_musl_amd64_v${V}"
+          cp artifacts/linux-musl-arm64/nas-tools     "out/nastool_linux_musl_arm64_v${V}"
+          cp artifacts/macos/nas-tools                "out/nastool_macos_v${V}"
+          chmod +x out/nastool_linux_*
           ls -lh out
 
       - name: Upload to Release

@@ -1,16 +1,37 @@
 FROM python:3.10.10-bullseye AS Builder
 
-ARG branch
+# buildx 会自动注入目标架构
+ARG TARGETARCH
 
 ENV NASTOOL_CONFIG=/nas-tools/config/config.yaml
 ENV py_site_packages=/usr/local/lib/python3.10/site-packages
 
 RUN python -m pip install --upgrade pip setuptools
 RUN pip install wheel cython pyinstaller==5.7.0
-RUN git clone --depth=1 -b ${branch} https://github.com/NAStool/nas-tools --recurse-submodule /nas-tools
+
 WORKDIR /nas-tools
-RUN pip install -r requirements.txt
-RUN pip install pyparsing
+
+# 先装依赖，利用层缓存
+COPY requirements.txt ./
+COPY third_party.txt ./
+RUN pip install -r requirements.txt && \
+    pip install pyparsing && \
+    for p in feapder qbittorrent-api anitopy plexapi transmission-rpc slack-bolt; do \
+        pip install --no-deps "$p"; \
+    done
+
+# 源码直接取自 build context，不再 clone 上游仓库
+COPY . .
+
+# 只保留目标架构的扩展模块，PyInstaller 会在分析阶段对不匹配的 .so 崩溃
+RUN rm -f web/backend/user.cp310-win_amd64.pyd web/backend/user.cpython-310-darwin.so && \
+    if [ "$TARGETARCH" = "arm64" ]; then \
+        rm -f web/backend/user.cpython-310-x86_64-linux-gnu.so; \
+    else \
+        rm -f web/backend/user.cpython-310-aarch64-linux-gnu.so; \
+    fi && \
+    ls -l web/backend/
+
 RUN cp ./package/rely/hook-cn2an.py ${py_site_packages}/PyInstaller/hooks/ && \
     cp ./package/rely/hook-zhconv.py ${py_site_packages}/PyInstaller/hooks/ && \
     cp ./package/rely/hook-iso639.py ${py_site_packages}/PyInstaller/hooks/ && \
@@ -20,9 +41,11 @@ RUN cp ./package/rely/hook-cn2an.py ${py_site_packages}/PyInstaller/hooks/ && \
     cp -r ./web/. ${py_site_packages}/web/ && \
     cp -r ./config/. ${py_site_packages}/config/ && \
     cp -r ./scripts/. ${py_site_packages}/scripts/
+
 WORKDIR /nas-tools/package
-RUN pyinstaller nas-tools.spec
+RUN pyinstaller --noconfirm --clean nas-tools.spec
 RUN ls -al /nas-tools/package/dist/
+
 WORKDIR /rootfs
 RUN cp /nas-tools/package/dist/nas-tools .
 
