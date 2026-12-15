@@ -16,7 +16,7 @@ on:
       - package/**
 
 env:
-  PYTHON_VERSION: '3.10.10'
+  PYTHON_VERSION: '3.10'
   PYINSTALLER_VERSION: '5.7.0'
   # third_party/ 为空目录，改用 PyPI 同名包
   ALT_PACKAGES: 'feapder qbittorrent-api anitopy plexapi transmission-rpc slack-bolt'
@@ -90,7 +90,8 @@ jobs:
           if-no-files-found: error
 
   linux-amd64:
-    runs-on: ubuntu-latest
+    # ubuntu-latest 已切换到 26.04，setup-python 无 3.10 预编译包，锁定 22.04
+    runs-on: ubuntu-22.04
     name: Linux amd64 (glibc)
     steps:
       - name: Checkout
