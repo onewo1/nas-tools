@@ -48,10 +48,15 @@ jobs:
       - name: Prepare build tree
         shell: pwsh
         run: |
-          $sp = python -c "import site; print(site.getsitepackages()[0])"
+          # site-packages 必须用 purelib，getsitepackages()[0] 在该 runner 上返回的是 Python 根目录
+          $sp = python -c "import sysconfig; print(sysconfig.get_path('purelib'))"
           $scripts = python -c "import sysconfig; print(sysconfig.get_path('scripts'))"
           Write-Host "site-packages = $sp"
           Write-Host "scripts       = $scripts"
+
+          # PyInstaller 分析阶段会 import 项目包，必须提供有效配置，否则 config.py 会直接 quit()
+          "NASTOOL_CONFIG=$env:GITHUB_WORKSPACE\config\config.yaml" >> $env:GITHUB_ENV
+          Write-Host "NASTOOL_CONFIG=$env:GITHUB_WORKSPACE\config\config.yaml"
 
           foreach ($f in @('hook-cn2an.py', 'hook-zhconv.py', 'hook-iso639.py')) {
             Copy-Item "package\rely\$f" (Join-Path $sp 'PyInstaller\hooks') -Force
@@ -118,8 +123,12 @@ jobs:
 
       - name: Prepare build tree
         run: |
-          SP=$(python -c "import site; print(site.getsitepackages()[0])")
+          SP=$(python -c "import sysconfig; print(sysconfig.get_path('purelib'))")
           echo "site-packages = $SP"
+
+          # PyInstaller 分析阶段会 import 项目包，必须提供有效配置，否则 config.py 会直接 quit()
+          echo "NASTOOL_CONFIG=${{ github.workspace }}/config/config.yaml" >> "$GITHUB_ENV"
+          echo "NASTOOL_CONFIG=${{ github.workspace }}/config/config.yaml"
 
           cp package/rely/hook-cn2an.py package/rely/hook-zhconv.py package/rely/hook-iso639.py "$SP/PyInstaller/hooks/"
 
