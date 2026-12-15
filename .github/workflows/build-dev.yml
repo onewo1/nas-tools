@@ -67,5 +67,5 @@ jobs:
         if: env.DOCKERHUB_TOKEN != ''
         run: |
           docker buildx imagetools create \
-            -t "${DOCKERHUB_USERNAME}/nas-tools:latest-beta" \
+            -t "${DOCKERHUB_USERNAME}/nas-tool:latest-beta" \
             "ghcr.io/${{ github.repository }}:beta"
