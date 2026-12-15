@@ -28,11 +28,16 @@ RUN sed -i "s#dl-cdn.alpinelinux.org#mirrors.ustc.edu.cn#g" /etc/apk/repositorie
 # 阶段 2：rclone
 RUN set -eux; curl -fsSL https://rclone.org/install.sh | bash
 
-# 阶段 3：minio 客户端 mc
+# 阶段 3：minio 客户端 mc（MinIO 已停止在 dl.min.io 分发二进制，失败则跳过，仅影响 minio 传输模式）
 RUN set -eux; \
     ARCH=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/'); \
-    curl -fsSL "https://dl.min.io/client/mc/release/linux-${ARCH}/mc" --create-dirs -o /usr/bin/mc; \
-    chmod +x /usr/bin/mc
+    if curl -fsSL "https://dl.min.io/client/mc/release/linux-${ARCH}/mc" -o /usr/bin/mc; then \
+        chmod +x /usr/bin/mc; \
+        echo "mc 安装成功"; \
+    else \
+        echo "WARN: mc 下载失败，已跳过（minio 传输模式将不可用）"; \
+        rm -f /usr/bin/mc; \
+    fi
 
 # 阶段 4：s6-overlay（官方 release，按架构下载）
 RUN set -eux; \
