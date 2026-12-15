@@ -1,0 +1,7 @@
+#!/bin/sh
+# 卸载前先停服务
+PKG_NAME="nastools"
+SCRIPT_DIR="/var/packages/${PKG_NAME}/scripts"
+
+[ -x "${SCRIPT_DIR}/start-stop-status" ] && "${SCRIPT_DIR}/start-stop-status" stop
+exit 0

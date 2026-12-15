@@ -1,0 +1,63 @@
+#!/bin/sh
+# 群晖套件启动/停止/状态脚本
+# 参数：start | stop | status
+
+PKG_NAME="nastools"
+PKG_DIR="/var/packages/${PKG_NAME}/target"
+DATA_DIR="/var/packages/${PKG_NAME}/var"
+CONF_DIR="${DATA_DIR}/config"
+CONF_FILE="${CONF_DIR}/config.yaml"
+LOG_FILE="${DATA_DIR}/nastools.log"
+PID_FILE="${DATA_DIR}/nastools.pid"
+PORT=3000
+
+start_service() {
+    mkdir -p "${CONF_DIR}"
+
+    # 首次启动时把内置配置模板复制到数据目录
+    if [ ! -f "${CONF_FILE}" ]; then
+        cp "${PKG_DIR}/config/config.yaml" "${CONF_FILE}"
+        echo "[nastools] 已初始化配置文件：${CONF_FILE}"
+    fi
+
+    # 已经跑着就不重复启动
+    if [ -f "${PID_FILE}" ] && kill -0 "$(cat "${PID_FILE}")" 2>/dev/null; then
+        echo "[nastools] 已在运行"
+        return 0
+    fi
+
+    cd "${PKG_DIR}" || exit 1
+    NASTOOL_CONFIG="${CONF_FILE}" \
+    PORT="${PORT}" \
+    nohup "${PKG_DIR}/nas-tools" >> "${LOG_FILE}" 2>&1 &
+    echo $! > "${PID_FILE}"
+    echo "[nastools] 已启动，PID=$(cat "${PID_FILE}")，端口 ${PORT}"
+}
+
+stop_service() {
+    if [ -f "${PID_FILE}" ]; then
+        kill "$(cat "${PID_FILE}")" 2>/dev/null
+        sleep 2
+        rm -f "${PID_FILE}"
+    fi
+    # 兜底清理残留进程
+    pkill -f "${PKG_DIR}/nas-tools" 2>/dev/null
+    echo "[nastools] 已停止"
+}
+
+status_service() {
+    if [ -f "${PID_FILE}" ] && kill -0 "$(cat "${PID_FILE}")" 2>/dev/null; then
+        exit 0
+    fi
+    exit 1
+}
+
+case "$1" in
+    start)   start_service ;;
+    stop)    stop_service ;;
+    status)  status_service ;;
+    restart) stop_service; sleep 1; start_service ;;
+    *)       echo "用法: $0 {start|stop|status|restart}"; exit 1 ;;
+esac
+
+exit 0

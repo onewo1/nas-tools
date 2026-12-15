@@ -6,8 +6,9 @@ ENV NASTOOL_CONFIG=/nas-tools/config/config.yaml
 ENV py_site_packages=/usr/local/lib/python3.10/site-packages
 
 RUN apk add --no-cache build-base git libxslt-dev libxml2-dev musl-dev gcc libffi-dev
-RUN pip install --upgrade pip setuptools
-RUN pip install wheel cython pyinstaller==5.7.0
+# fast-bencode 等 2021 年的包用新版 setuptools 构建会抛 NoneType 错误，锁到同期版本
+RUN pip install --upgrade pip "setuptools==67.6.1"
+RUN pip install wheel "cython==0.29.36" pyinstaller==5.7.0
 
 WORKDIR /nas-tools
 

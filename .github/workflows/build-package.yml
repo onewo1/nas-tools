@@ -322,8 +322,85 @@ jobs:
           path: package/dist/nas-tools
           if-no-files-found: error
 
+  # 群晖套件：复用上面已编译好的 Linux 二进制，按架构各打一个 .spk
+  synology:
+    needs: [linux-amd64, linux-arm64]
+    runs-on: ubuntu-22.04
+    name: Synology SPK
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download amd64 binary
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-amd64
+          path: bin/amd64
+
+      - name: Download arm64 binary
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-arm64
+          path: bin/arm64
+
+      - name: Build SPK
+        run: |
+          set -eux
+          V=$(sed -ne "s/APP_VERSION\s*=\s*'v\(.*\)'/\1/gp" version.py | head -1)
+          echo "version=$V"
+
+          pip install --quiet pillow
+          python -c "from PIL import Image; im=Image.open('package/nas-tools.ico').convert('RGBA'); im.resize((72,72)).save('icon72.png'); im.resize((256,256)).save('icon256.png')"
+
+          mkdir -p out
+
+          for pair in "x86_64:amd64" "armv8:arm64"; do
+            ARCH=${pair%%:*}
+            SRC=${pair##*:}
+            WORK="spkbuild/${ARCH}"
+            rm -rf "$WORK"
+            mkdir -p "$WORK/pkg" "$WORK/scripts" "$WORK/conf"
+
+            # 程序本体 + 内置配置模板
+            cp "bin/${SRC}/nas-tools" "$WORK/pkg/nas-tools"
+            chmod +x "$WORK/pkg/nas-tools"
+            cp -r config "$WORK/pkg/config"
+
+            # 套件脚本与权限声明
+            cp synology/scripts/* "$WORK/scripts/"
+            chmod +x "$WORK/scripts/"*
+            cp synology/conf/privilege "$WORK/conf/privilege"
+
+            # 图标
+            cp icon72.png  "$WORK/PACKAGE_ICON.PNG"
+            cp icon256.png "$WORK/PACKAGE_ICON_256.PNG"
+
+            # INFO 里替换版本与架构
+            sed "s/@VERSION@/${V}/; s/@ARCH@/${ARCH}/" synology/INFO > "$WORK/INFO"
+
+            # package.tgz 是实际安装到 target 的内容
+            ( cd "$WORK/pkg" && tar -czf ../package.tgz . )
+
+            # INFO 必须是 spk 中第一个条目
+            ( cd "$WORK" && tar -czf "${GITHUB_WORKSPACE}/out/nastools_${ARCH}_v${V}.spk" \
+                INFO package.tgz scripts conf PACKAGE_ICON.PNG PACKAGE_ICON_256.PNG )
+
+            echo "built nastools_${ARCH}_v${V}.spk"
+          done
+
+          ls -lh out
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: synology
+          path: out/*.spk
+          if-no-files-found: error
+
   release:
-    needs: [windows, linux-amd64, linux-arm64, linux-amd64-musl, linux-arm64-musl, macos]
+    needs: [windows, linux-amd64, linux-arm64, linux-amd64-musl, linux-arm64-musl, macos, synology]
+    # 部分平台失败时仍发布其余可用产物
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     name: Attach to Release
     permissions:
@@ -348,13 +425,15 @@ jobs:
         run: |
           V=${{ steps.version.outputs.app_version }}
           mkdir -p out
-          cp artifacts/windows/nas-tools.exe          "out/nastool_win_v${V}.exe"
-          cp artifacts/linux-amd64/nas-tools          "out/nastool_linux_amd64_v${V}"
-          cp artifacts/linux-arm64/nas-tools          "out/nastool_linux_arm64_v${V}"
-          cp artifacts/linux-musl-amd64/nas-tools     "out/nastool_linux_musl_amd64_v${V}"
-          cp artifacts/linux-musl-arm64/nas-tools     "out/nastool_linux_musl_arm64_v${V}"
-          cp artifacts/macos/nas-tools                "out/nastool_macos_v${V}"
-          chmod +x out/nastool_linux_*
+          # 单个平台失败不影响其余产物发布
+          cp artifacts/windows/nas-tools.exe          "out/nastool_win_v${V}.exe"        || echo "WARN: windows 缺失"
+          cp artifacts/linux-amd64/nas-tools          "out/nastool_linux_amd64_v${V}"    || echo "WARN: linux-amd64 缺失"
+          cp artifacts/linux-arm64/nas-tools          "out/nastool_linux_arm64_v${V}"    || echo "WARN: linux-arm64 缺失"
+          cp artifacts/linux-musl-amd64/nas-tools     "out/nastool_linux_musl_amd64_v${V}" || echo "WARN: musl-amd64 缺失"
+          cp artifacts/linux-musl-arm64/nas-tools     "out/nastool_linux_musl_arm64_v${V}" || echo "WARN: musl-arm64 缺失"
+          cp artifacts/macos/nas-tools                "out/nastool_macos_v${V}"          || echo "WARN: macos 缺失"
+          cp artifacts/synology/*.spk                 "out/"                             || echo "WARN: spk 缺失"
+          chmod +x out/nastool_linux_* 2>/dev/null || true
           ls -lh out
 
       - name: Upload to Release
@@ -363,4 +442,4 @@ jobs:
           # tag 已存在，直接复用已有 Release，只追加附件，不改动原有说明
           tag_name: v${{ steps.version.outputs.app_version }}
           files: out/*
-          fail_on_unmatched_files: true
+          fail_on_unmatched_files: false
