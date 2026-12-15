@@ -14,7 +14,9 @@ WORKDIR /nas-tools
 # 先装依赖，利用层缓存
 COPY requirements.txt ./
 COPY third_party.txt ./
-RUN pip install -r requirements.txt && \
+# fast-bencode 1.1.3 的 setup.py 与新版 setuptools 不兼容，关掉构建隔离单独装
+RUN pip install --no-build-isolation "fast-bencode==1.1.3" && \
+    pip install -r requirements.txt && \
     pip install pyparsing && \
     for p in feapder qbittorrent-api anitopy plexapi transmission-rpc slack-bolt; do \
         pip install --no-deps "$p"; \
