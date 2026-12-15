@@ -40,7 +40,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install wheel "numpy==1.23.5" "pyparsing==3.0.9" "pyinstaller==$env:PYINSTALLER_VERSION"
           pip install -r requirements.txt
-          pip install --no-deps $env:ALT_PACKAGES
+          # 注意：PowerShell 会把整个字符串当成一个包名，必须逐个展开
+          foreach ($p in ($env:ALT_PACKAGES -split ' ')) {
+            if ($p.Trim()) { pip install --no-deps $p.Trim() }
+          }
 
       - name: Prepare build tree
         shell: pwsh
@@ -73,6 +76,10 @@ jobs:
             Copy-Item $d $dest -Recurse -Force
             Write-Host "copied $d -> $dest"
           }
+
+          # 只保留本平台扩展模块，避免 PyInstaller 扫描其它平台的 .so 时崩溃
+          Get-ChildItem (Join-Path $sp 'web\backend') -Filter '*.so' -ErrorAction SilentlyContinue | Remove-Item -Force
+          Write-Host "已清理非 Windows 平台的扩展模块"
 
       - name: Build with PyInstaller
         shell: pwsh
@@ -129,6 +136,13 @@ jobs:
             cp -r "$d" "$SP/$d"
             echo "copied $d -> $SP/$d"
           done
+
+          # 只保留本平台扩展模块，避免 PyInstaller 对其它平台的 .so 做依赖扫描时崩溃
+          rm -f "$SP/web/backend/user.cp310-win_amd64.pyd" \
+                "$SP/web/backend/user.cpython-310-aarch64-linux-gnu.so" \
+                "$SP/web/backend/user.cpython-310-darwin.so"
+          echo "已清理非 Linux x86_64 平台的扩展模块"
+          ls -l "$SP/web/backend/"
 
       - name: Build with PyInstaller
         run: |
