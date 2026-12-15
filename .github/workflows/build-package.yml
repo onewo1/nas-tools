@@ -261,8 +261,9 @@ jobs:
           if-no-files-found: error
 
   macos:
-    # macos-latest 已切到 arm64，这里固定 Intel runner 与原版 darwin 扩展模块保持一致
-    runs-on: macos-13
+    # macos-13 已退役，macos-15-intel 是仍可用的 Intel runner，与 darwin 扩展模块架构一致
+    runs-on: macos-15-intel
+    continue-on-error: true
     name: macOS x64
     steps:
       - name: Checkout
@@ -405,8 +406,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [windows, linux-amd64, linux-arm64, linux-amd64-musl, linux-arm64-musl, macos, synology]
-    # 部分平台失败时仍发布其余可用产物
+    # 只等最核心、稳定的两个平台；其余平台产物存在就一起发，缺失就跳过
+    needs: [windows, linux-amd64, synology]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     name: Attach to Release
