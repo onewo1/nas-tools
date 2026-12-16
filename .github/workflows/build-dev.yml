@@ -18,6 +18,11 @@ env:
   DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || 'vanke3' }}
   DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
+# 同一时间只保留最新一次 dev 构建，避免旧提交的镜像覆盖 :dev
+concurrency:
+  group: build-dev-image
+  cancel-in-progress: true
+
 jobs:
   build:
     # 手动触发时若选了其它分支也直接跳过
