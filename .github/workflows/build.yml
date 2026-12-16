@@ -77,7 +77,7 @@ jobs:
         if: env.DOCKERHUB_TOKEN != ''
         run: |
           docker buildx imagetools create \
-            -t "${DOCKERHUB_USERNAME}/nas-tool:latest" \
-            -t "${DOCKERHUB_USERNAME}/nas-tool:${{ steps.version.outputs.app_version }}" \
+            -t "${DOCKERHUB_USERNAME}/nas-tools:latest" \
+            -t "${DOCKERHUB_USERNAME}/nas-tools:${{ steps.version.outputs.app_version }}" \
             "ghcr.io/${{ github.repository }}:latest"
-          echo "已推送到 docker.io/${DOCKERHUB_USERNAME}/nas-tool"
+          echo "已推送到 docker.io/${DOCKERHUB_USERNAME}/nas-tools"
