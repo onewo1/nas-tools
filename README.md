@@ -44,6 +44,37 @@ python scripts/bump_version.py -n 3.3.16 # 只预览，不写文件
 python scripts/bump_version.py --check   # 一致性自检，不一致时退出码 1
 ```
 
+### Kodi 播放器
+
+NAStool 可作为 Kodi 的远程控制端，把媒体文件直接推送到 Kodi 播放。
+
+Kodi 端准备（Kodi → 设置 → 服务 → 控制）：
+
+- 打开「允许通过 HTTP 远程控制」，默认端口 `8080`
+- 如需认证，设置用户名与密码（对应下方的用户名/密码项）
+
+NAStool 端配置（设置 → 媒体服务器 → Kodi 卡片）：
+
+- **Kodi 地址**：`http://192.168.1.100`，含端口时可不填端口项
+- **端口**：默认 `8080`
+- **用户名/密码**：Kodi 未开认证时留空
+- **路径映射**：把 NAS 上的路径换成 Kodi 能访问的路径，格式 `本机路径=Kodi路径`，多条用英文逗号分隔，例如 `/vol1/media=smb://192.168.1.100/media`
+
+接口调用（`API Key` 见 设置 → 基础设置 → 安全）：
+
+```bash
+H="Authorization: Bearer <API_KEY>"; U=http://<nastool>:3000/api/v1/service
+
+curl -H "$H" $U/kodi/status                    # 连通状态与当前播放
+curl -H "$H" -X POST -d "path=/vol1/media/电影/xxx.mkv" $U/kodi/play
+curl -H "$H" -X POST $U/kodi/pause             # 播放/暂停切换
+curl -H "$H" -X POST $U/kodi/stop
+curl -H "$H" -X POST -d "volume=60" $U/kodi/volume
+curl -H "$H" -X POST $U/kodi/scan              # 触发 Kodi 视频库扫描
+```
+
+Kodi 没有媒体库服务端语义，因此不参与「媒体服务器」的入库、刮削、媒体库统计等功能，仅作为播放端使用。
+
 ## 安装
 ### 1、Docker
 ```
