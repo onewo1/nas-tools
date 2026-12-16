@@ -1,25 +1,25 @@
 # NAS媒体库管理工具
 
-[![GitHub stars](https://img.shields.io/github/stars/hsuyelin/nas-tools?style=plastic)](https://github.com/hsuyelin/nas-tools/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/hsuyelin/nas-tools?style=plastic)](https://github.com/hsuyelin/nas-tools/network/members)
-[![GitHub issues](https://img.shields.io/github/issues/hsuyelin/nas-tools?style=plastic)](https://github.com/hsuyelin/nas-tools/issues)
-[![GitHub license](https://img.shields.io/github/license/hsuyelin/nas-tools?style=plastic)](https://github.com/hsuyelin/nas-tools/blob/master/LICENSE.md)
-[![Docker pulls](https://img.shields.io/docker/pulls/hsuyelin/nas-tools?style=plastic)](https://hub.docker.com/r/hsuyelin/nas-tools)
-[![Platform](https://img.shields.io/badge/platform-amd64/arm64-pink?style=plastic)](https://hub.docker.com/r/hsuyelin/nas-tools)
+[![GitHub stars](https://img.shields.io/github/stars/onewo1/nas-tools?style=plastic)](https://github.com/onewo1/nas-tools/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/onewo1/nas-tools?style=plastic)](https://github.com/onewo1/nas-tools/network/members)
+[![GitHub issues](https://img.shields.io/github/issues/onewo1/nas-tools?style=plastic)](https://github.com/onewo1/nas-tools/issues)
+[![GitHub license](https://img.shields.io/github/license/onewo1/nas-tools?style=plastic)](https://github.com/onewo1/nas-tools/blob/main/LICENSE.md)
+[![Docker pulls](https://img.shields.io/docker/pulls/vanke3/nas-tools?style=plastic)](https://hub.docker.com/r/vanke3/nas-tools)
+[![Platform](https://img.shields.io/badge/platform-amd64/arm64-pink?style=plastic)](https://hub.docker.com/r/vanke3/nas-tools)
 
-## 维护声明
+## 项目说明
 
-1）本维护项目为[nas-tools](https://github.com/NAStool/nas-tools)维护项目非官方项目；  
-2）本维护项目旨在帮助喜欢PT的小伙伴更加易用，本人未创建任何交流群或频道；  
-3）本维护项目提交的修复和需求皆为开源，任何维护该项目的小伙伴皆可参考，但尽量注明出处；  
-4）使用本维护项目请尽量保持低调，尽可能不在交流群或者频道传播，自己使用即可；  
-5）欢迎任何形式的pr，请尽量将pr内容描述清楚；  
+1）本项目是个人维护分支，源码基于 [hsuyelin/nas-tools](https://github.com/hsuyelin/nas-tools) 的 3.3.13 版本；  
+2）代码仓库：https://github.com/onewo1/nas-tools ，镜像仓库：https://hub.docker.com/r/vanke3/nas-tools ；  
+3）本项目提交的修复和需求皆为开源，参考时请注明出处；  
+4）使用本项目请尽量保持低调，尽可能不在交流群或者频道传播，自己使用即可；  
+5）欢迎任何形式的 pr，请尽量将 pr 内容描述清楚；  
 
 ## 开发路线及官方原版新增内容
 
-基于官方 3.2.3 版本
+基于上游 3.3.13 版本
 
-[开发路线](https://github.com/hsuyelin/nas-tools/discussions/91)
+[更新记录](https://github.com/onewo1/nas-tools/releases)
 
 - [x] 支持Aria2/115/PikPak下载器
 - [x] 支持chromedriver114版本以上的谷歌浏览器
@@ -32,30 +32,30 @@
 - [x] 修复官方原版豆瓣同步方式近期动态与全量同步失效
 - [x] 修复官方原版高清空间签到cookies错误
 - [x] 持续更新索引站点
-- [x] 更多功能请查阅 [版本发布](https://github.com/hsuyelin/nas-tools/releases)  更新日志 
+- [x] 更多功能请查阅 [版本发布](https://github.com/onewo1/nas-tools/releases)  更新日志 
 
 ## 安装
 ### 1、Docker
 ```
-docker pull hsuyelin/nas-tools:latest
+docker pull vanke3/nas-tools:latest
 ```
-教程见 [这里](https://raw.githubusercontent.com/hsuyelin/nas-tools/master/docker/readme.md) 。
+教程见 [这里](https://github.com/onewo1/nas-tools/blob/main/docker/readme.md) 。
 
 如无法连接Github，注意不要开启自动更新开关(NASTOOL_AUTO_UPDATE=false)，将NASTOOL_CN_UPDATE设置为true可使用国内源加速安装依赖。
 
 ### 2、本地运行
 仅支持python3.10版本，需要预安装cython（python3 -m pip install Cython），如发现缺少依赖包需额外安装：
 ```
-git clone -b master https://github.com/hsuyelin/nas-tools --recurse-submodule 
+git clone -b main https://github.com/onewo1/nas-tools
 python3 -m pip install --force-reinstall -r requirements.txt
 export NASTOOL_CONFIG="/xxx/config/config.yaml"
 nohup python3 run.py & 
 ```
 
 ### 3、可执行文件运行
-仅支持python3.10版本，先从tag下载对应的可执行文件，打开终端，例如下载的是macos版本，文件名为：nastool_macos_v3.2.2：
+仅支持python3.10版本，先从tag下载对应的可执行文件，打开终端，例如下载的是macos版本，文件名为：nastool_macos_v3.3.13：
 ```bash
-mv nastool_macos_v3.2.2 nastools
+mv nastool_macos_v3.3.13 nastools
 chmod +x nastools
 // macos 12以上需要去隐私-安全性，允许任意开发者
 ./nastools（如果需要不在终端输出执行：./nastool &> /dev/null）
@@ -155,4 +155,4 @@ pip install xxx --proxy=http://ip:port
 *  TMDB词条未更新集数/下载资源无法识别集数
 *  订阅中设置总集数
 
-更多功能使用请查看 [nas-tools wiki](https://t.me/NAStool_wiki)
+更多功能使用请查看项目内 `docker/readme.md` 与页面帮助说明。
