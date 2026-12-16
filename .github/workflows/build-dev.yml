@@ -1,3 +1,4 @@
+# 只服务 dev 分支：dev 上构建 beta 镜像，不参与 main 的正式发布
 name: Build Docker Image (dev)
 
 on:
@@ -18,6 +19,8 @@ env:
 
 jobs:
   build:
+    # 手动触发时若选了其它分支也直接跳过
+    if: ${{ github.ref == 'refs/heads/dev' }}
     runs-on: ubuntu-latest
     name: Build and push image (beta)
     permissions:
