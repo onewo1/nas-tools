@@ -6,7 +6,7 @@ fuse3
 git
 inotify-tools
 netcat-openbsd
-procps-ng
+procps
 redis
 s6-overlay
 shadow
