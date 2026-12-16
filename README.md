@@ -9,7 +9,7 @@
 
 ## 项目说明
 
-1）本项目是个人维护分支，源码基于 [hsuyelin/nas-tools](https://github.com/hsuyelin/nas-tools) 的 3.3.13 版本；  
+1）本项目是个人维护分支，源码基于 [hsuyelin/nas-tools](https://github.com/hsuyelin/nas-tools) （上游基线 3.3.13），当前版本 v3.3.15；  
 2）代码仓库：https://github.com/onewo1/nas-tools ，镜像仓库：https://hub.docker.com/r/vanke3/nas-tools ；  
 3）本项目提交的修复和需求皆为开源，参考时请注明出处；  
 4）使用本项目请尽量保持低调，尽可能不在交流群或者频道传播，自己使用即可；  
@@ -17,7 +17,7 @@
 
 ## 开发路线及官方原版新增内容
 
-基于上游 3.3.13 版本
+当前版本 v3.3.15（上游基线 3.3.13）
 
 [更新记录](https://github.com/onewo1/nas-tools/releases)
 
@@ -53,9 +53,9 @@ nohup python3 run.py &
 ```
 
 ### 3、可执行文件运行
-仅支持python3.10版本，先从tag下载对应的可执行文件，打开终端，例如下载的是macos版本，文件名为：nastools_macos_v3.3.14：
+仅支持python3.10版本，先从tag下载对应的可执行文件，打开终端，例如下载的是macos版本，文件名为：nastools_macos_v3.3.15：
 ```bash
-mv nastools_macos_v3.3.14 nastools
+mv nastools_macos_v3.3.15 nastools
 chmod +x nastools
 // macos 12以上需要去隐私-安全性，允许任意开发者
 ./nastools（如果需要不在终端输出执行：./nastool &> /dev/null）

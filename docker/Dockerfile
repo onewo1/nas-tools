@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# NAStool 3.3.13 自建镜像
+# NAStool 3.3.15 自建镜像
 # 源码来源：https://github.com/onewo1/nas-tools
 FROM alpine:3.17 AS Builder
 
