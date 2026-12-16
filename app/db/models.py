@@ -67,6 +67,7 @@ class CONFIGSYNCPATHS(Base):
     RENAME = Column(Integer)
     ENABLED = Column(Integer)
     NOTE = Column(Text)
+    LOCATING = Column(Integer)
 
 
 class CONFIGUSERS(Base):
@@ -321,7 +322,7 @@ class TORRENTREMOVETASK(Base):
     INTERVAL = Column(Integer)
     ENABLED = Column(Integer)
     SAMEDATA = Column(Integer)
-    ONLYNASTOOL = Column(Integer)
+    ONLY_NASTOOL = Column(Integer)
     DOWNLOADER = Column(Text)
     CONFIG = Column(Text)
     NOTE = Column(Text)
@@ -372,6 +373,8 @@ class SITEBRUSHTASK(Base):
     SEED_SIZE = Column(Text)
     INTEVAL = Column(Text)
     LABEL = Column(Text)
+    UP_LIMIT = Column(Text)
+    DL_LIMIT = Column(Text)
     SAVEPATH = Column(Text)
     DOWNLOADER = Column(Text)
     TRANSFER = Column(Text)
@@ -509,7 +512,7 @@ class TRANSFERHISTORY(Base):
     DEST = Column(Text)
     DEST_PATH = Column(Text)
     DEST_FILENAME = Column(Text)
-    DATE = Column(Text)
+    DATE = Column(Text, index=True)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}

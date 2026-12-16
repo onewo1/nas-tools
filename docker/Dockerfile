@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# NAStool 3.2.2 自建镜像
+# NAStool 3.3.13 自建镜像
 # 源码来源：https://github.com/onewo1/nas-tools
 FROM alpine:3.17 AS Builder
 
@@ -54,15 +54,8 @@ RUN set -eux; \
 # 阶段 6：主程序依赖
 RUN set -eux; pip install --no-cache-dir -r /tmp/requirements.txt -i ${PYPI_MIRROR}
 
-# 阶段 7：替代原 third_party 子模块的依赖
-RUN set -eux; \
-    pip install --no-cache-dir --no-deps -i ${PYPI_MIRROR} \
-        feapder \
-        qbittorrent-api \
-        anitopy \
-        plexapi \
-        transmission-rpc \
-        slack-bolt
+# 阶段 7：feapder（原 third_party 子模块，其余同名包已进 requirements.txt）
+RUN set -eux; pip install --no-cache-dir --no-deps -i ${PYPI_MIRROR} feapder
 
 # 阶段 8：清理编译依赖
 RUN set -eux; apk del --purge .build-deps; rm -rf /tmp/* /root/.cache /var/cache/apk/*

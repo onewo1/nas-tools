@@ -4,7 +4,14 @@
 /test.py
 /setup.py
 /build_sites.py
-/web/backend/user.py
 /build/**
 /venv/**
 /cloudflarespeedtest/**
+.python-version
+.vscode/
+Dockerfile-dev
+config/sites.json
+nastools_test.py
+/node_modules/**
+package-lock.json
+package.json

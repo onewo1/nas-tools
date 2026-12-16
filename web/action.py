@@ -12,6 +12,8 @@ import time
 from math import floor
 from pathlib import Path
 from urllib.parse import unquote
+import ast
+import copy
 
 import cn2an
 from flask_login import logout_user, current_user
@@ -24,7 +26,7 @@ from app.downloader import Downloader
 from app.filetransfer import FileTransfer
 from app.filter import Filter
 from app.helper import DbHelper, ProgressHelper, ThreadHelper, \
-    MetaHelper, DisplayHelper, WordsHelper, IndexerHelper
+    MetaHelper, DisplayHelper, WordsHelper
 from app.helper import RssHelper, PluginHelper
 from app.indexer import Indexer
 from app.media import Category, Media, Bangumi, DouBan, Scraper
@@ -46,7 +48,7 @@ from app.utils.types import RmtMode, OsType, SearchType, SyncType, MediaType, Mo
     EventType, SystemConfigKey, RssType
 from config import RMT_MEDIAEXT, RMT_SUBEXT, RMT_AUDIO_TRACK_EXT, Config
 from web.backend.search_torrents import search_medias_for_web, search_media_by_message
-from web.backend.user import User
+from web.backend.pro_user import ProUser
 from web.backend.web_utils import WebUtils
 
 
@@ -101,6 +103,7 @@ class WebAction:
             "truncate_rsshistory": self.truncate_rsshistory,
             "add_brushtask": self.__add_brushtask,
             "del_brushtask": self.__del_brushtask,
+            "brushtask_enable": self.__brushtask_enable,
             "brushtask_detail": self.__brushtask_detail,
             "update_brushtask_state": self.__update_brushtask_state,
             "name_test": self.__name_test,
@@ -123,6 +126,7 @@ class WebAction:
             "refresh_process": self.refresh_process,
             "restory_backup": self.__restory_backup,
             "start_mediasync": self.__start_mediasync,
+            "start_mediaDisplayModuleSync": self.__start_mediaDisplayModuleSync,
             "mediasync_state": self.__mediasync_state,
             "get_tvseason_list": self.__get_tvseason_list,
             "get_userrss_task": self.__get_userrss_task,
@@ -164,14 +168,18 @@ class WebAction:
             "get_tv_rss_list": self.get_tv_rss_list,
             "get_rss_history": self.get_rss_history,
             "get_transfer_history": self.get_transfer_history,
+            "truncate_transfer_history": self.truncate_transfer_history,
             "get_unknown_list": self.get_unknown_list,
             "get_unknown_list_by_page": self.get_unknown_list_by_page,
+            "truncate_transfer_unknown": self.truncate_transfer_unknown,
             "get_customwords": self.get_customwords,
             "get_users": self.get_users,
             "get_filterrules": self.get_filterrules,
             "get_downloading": self.get_downloading,
             "test_site": self.__test_site,
             "get_sub_path": self.__get_sub_path,
+            "get_filehardlinks": self.__get_filehardlinks,
+            "get_dirhardlink": self.__get_dirhardlink,
             "rename_file": self.__rename_file,
             "delete_files": self.__delete_files,
             "download_subtitle": self.__download_subtitle,
@@ -233,6 +241,7 @@ class WebAction:
             "get_category_config": self.get_category_config,
             "get_system_processes": self.get_system_processes,
             "run_plugin_method": self.run_plugin_method,
+            "get_library_resume": self.__get_resume,
         }
         # 远程命令响应
         self._commands = {
@@ -311,8 +320,6 @@ class WebAction:
 
     @staticmethod
     def start_service():
-        # 加载索引器配置
-        IndexerHelper()
         # 加载站点配置
         SiteConf()
         # 启动虚拟显示
@@ -759,6 +766,7 @@ class WebAction:
         episode_part = data.get("episode_part")
         episode_offset = data.get("episode_offset")
         min_filesize = data.get("min_filesize")
+        ignore_download_history = data.get("ignore_download_history")
         if mtype in MovieTypes:
             media_type = MediaType.MOVIE
         elif mtype in TvTypes:
@@ -782,7 +790,8 @@ class WebAction:
                                                     need_fix_all=need_fix_all,
                                                     min_filesize=min_filesize,
                                                     tmdbid=tmdbid,
-                                                    season=season)
+                                                    season=season,
+                                                    ignore_download_history=ignore_download_history)
         if succ_flag:
             if not need_fix_all and not logid:
                 # 更新记录状态
@@ -808,6 +817,7 @@ class WebAction:
         episode_part = data.get("episode_part")
         episode_offset = data.get("episode_offset")
         min_filesize = data.get("min_filesize")
+        ignore_download_history = data.get("ignore_download_history")
         if mtype in MovieTypes:
             media_type = MediaType.MOVIE
         elif mtype in TvTypes:
@@ -825,7 +835,8 @@ class WebAction:
                                                     episode_offset=episode_offset,
                                                     min_filesize=min_filesize,
                                                     tmdbid=tmdbid,
-                                                    season=season)
+                                                    season=season,
+                                                    ignore_download_history=ignore_download_history)
         if succ_flag:
             return {"retcode": 0, "retmsg": "转移成功"}
         else:
@@ -843,7 +854,8 @@ class WebAction:
                           min_filesize=None,
                           tmdbid=None,
                           season=None,
-                          need_fix_all=False
+                          need_fix_all=False,
+                          ignore_download_history=False
                           ):
         """
         开始手工转移文件
@@ -873,7 +885,8 @@ class WebAction:
                                                                                  episode_offset),
                                                                    need_fix_all),
                                                                min_filesize=min_filesize,
-                                                               udf_flag=True)
+                                                               udf_flag=True,
+                                                               ignore_download_history=ignore_download_history)
         else:
             # 按识别的信息转移
             succ_flag, ret_msg = FileTransfer().transfer_media(in_from=SyncType.MAN,
@@ -888,7 +901,8 @@ class WebAction:
                                                                                  episode_offset),
                                                                    need_fix_all),
                                                                min_filesize=min_filesize,
-                                                               udf_flag=True)
+                                                               udf_flag=True,
+                                                               ignore_download_history=ignore_download_history)
         return succ_flag, ret_msg
 
     def delete_history(self, data):
@@ -1116,8 +1130,10 @@ class WebAction:
                                   cookie=cookie,
                                   note=note,
                                   rss_uses=rss_uses)
-
-        return {"code": ret}
+        if ret:
+            return {"code": "200"}
+        else:
+            return {"code": "400", "msg": "更新数据库失败，请重试"}
 
     @staticmethod
     def __get_site(data):
@@ -1275,6 +1291,7 @@ class WebAction:
         compatibility = data.get("compatibility")
         rename = data.get("rename")
         enabled = data.get("enabled")
+        locating = data.get("locating")
 
         _sync = Sync()
 
@@ -1312,7 +1329,8 @@ class WebAction:
                                mode=mode,
                                compatibility=compatibility,
                                rename=rename,
-                               enabled=enabled)
+                               enabled=enabled,
+                               locating=locating)
         return {"code": 0, "msg": ""}
 
     @staticmethod
@@ -1358,6 +1376,9 @@ class WebAction:
                 _sync.check_source(sid=sid)
             _sync.check_sync_paths(sid=sid, enabled=1 if checked else 0)
             return {"code": 0}
+        elif flag == "locating":
+            _sync.check_sync_paths(sid=sid, locating=1 if checked else 0)
+            return {"code": 0}        
         else:
             return {"code": 1}
 
@@ -1697,9 +1718,9 @@ class WebAction:
             pris = data.get("pris")
             if isinstance(pris, list):
                 pris = ",".join(pris)
-            ret = User().add_user(name, password, pris)
+            ret = ProUser().add_user(name, password, pris)
         else:
-            ret = User().delete_user(name)
+            ret = ProUser().delete_user(name)
 
         if ret == 1 or ret:
             return {"code": 0, "success": False}
@@ -1931,6 +1952,8 @@ class WebAction:
         brushtask_state = data.get("brushtask_state")
         brushtask_rssurl = data.get("brushtask_rssurl")
         brushtask_label = data.get("brushtask_label")
+        brushtask_up_limit = data.get("brushtask_up_limit")
+        brushtask_dl_limit = data.get("brushtask_dl_limit")
         brushtask_savepath = data.get("brushtask_savepath")
         brushtask_transfer = 'Y' if data.get("brushtask_transfer") else 'N'
         brushtask_sendmessage = 'Y' if data.get(
@@ -1983,6 +2006,8 @@ class WebAction:
             "downloader": brushtask_downloader,
             "seed_size": brushtask_totalsize,
             "label": brushtask_label,
+            "up_limit": brushtask_up_limit,
+            "dl_limit": brushtask_dl_limit,
             "savepath": brushtask_savepath,
             "transfer": brushtask_transfer,
             "state": brushtask_state,
@@ -2035,6 +2060,14 @@ class WebAction:
         except Exception as e:
             ExceptionUtils.exception_traceback(e)
             return {"code": 1, "msg": "刷流任务设置失败"}
+
+    @staticmethod
+    def __brushtask_enable():
+        """
+        刷流任务可用状态
+        """
+        isBeyondOneMonth = SiteUserInfo().is_min_join_date_beyond_one_month()
+        return {"code": 0, "isBeyondOneMonth": isBeyondOneMonth}
 
     def __name_test(self, data):
         """
@@ -2375,7 +2408,7 @@ class WebAction:
             # 参数
             params = data.get("params") or {}
             # 排序
-            sort = params.get("sort") or "T"
+            sort = params.get("sort") or "R"
             # 选中的分类
             tags = params.get("tags") or ""
             # 过滤参数
@@ -2580,6 +2613,15 @@ class WebAction:
         return {"code": 1, "msg": "文件不存在"}
 
     @staticmethod
+    def __get_resume(data):
+        """
+        获得继续观看
+        """
+        num = data.get("num") or 12
+        # 实测，plex 似乎无法按照数目返回，此处手动切片
+        return { "code": 0, "list": MediaServer().get_resume(num)[0:num] }
+
+    @staticmethod
     def __start_mediasync(data):
         """
         开始媒体库同步
@@ -2588,6 +2630,33 @@ class WebAction:
         SystemConfig().set(key=SystemConfigKey.SyncLibrary, value=librarys)
         ThreadHelper().start_thread(MediaServer().sync_mediaserver, ())
         return {"code": 0}
+
+    @staticmethod
+    def __start_mediaDisplayModuleSync(data):
+        """
+        开始媒体库同步
+        """
+        selectedData = data.get("selected") or []
+        unselectedData = data.get("unselected") or []
+        try:
+            selectedModules = [ast.literal_eval(item) for item in selectedData]
+            if selectedModules:
+                for module in selectedModules:
+                    module["selected"] = True
+
+            unselectedModules = [ast.literal_eval(item) for item in unselectedData]
+            if unselectedModules:
+                for module in unselectedModules:
+                    module["selected"] = False
+
+            modules = selectedModules + unselectedModules
+            sorted_modules = sorted(modules, key=lambda x: x["id"])
+            sorted_modules_str = json.dumps(sorted_modules, ensure_ascii=False, indent=4)
+            log.debug(f"【我的媒体库】元数据: {sorted_modules_str}")
+            SystemConfig().set(key=SystemConfigKey.LibraryDisplayModule, value=sorted_modules)
+            return {"code": 0}
+        except Exception as e:
+            return {"code": 1}
 
     @staticmethod
     def __mediasync_state():
@@ -2776,7 +2845,7 @@ class WebAction:
 
     @staticmethod
     def list_site_resources(data):
-        resources = Indexer().list_resources(index_id=data.get("id"),
+        resources = Indexer().list_resources(url=data.get("site"),
                                              page=data.get("page"),
                                              keyword=data.get("keyword"))
         if not resources:
@@ -3526,6 +3595,9 @@ class WebAction:
                 "value": f"{item.UPLOAD_VOLUME_FACTOR} {item.DOWNLOAD_VOLUME_FACTOR}",
                 "name": MetaBase.get_free_string(item.UPLOAD_VOLUME_FACTOR, item.DOWNLOAD_VOLUME_FACTOR)
             }
+            #分辨率
+            if respix == "":
+                respix = "未知分辨率"
             # 制作组、字幕组
             if item.OTHERINFO is None:
                 releasegroup = "未知"
@@ -3583,6 +3655,8 @@ class WebAction:
                     torrent_filter["free"].append(free_item)
                 if releasegroup not in torrent_filter.get("releasegroup"):
                     torrent_filter["releasegroup"].append(releasegroup)
+                if respix not in torrent_filter.get("respix"):
+                    torrent_filter["respix"].append(respix)
                 if item.SITE not in torrent_filter.get("site"):
                     torrent_filter["site"].append(item.SITE)
                 if video_encode \
@@ -3633,6 +3707,7 @@ class WebAction:
                         "site": [item.SITE],
                         "free": [free_item],
                         "releasegroup": [releasegroup],
+                        "respix": [respix],
                         "video": [video_encode] if video_encode else [],
                         "season": [filter_season] if filter_season else []
                     }
@@ -3693,13 +3768,16 @@ class WebAction:
         return {"code": 0, "result": [rec.as_dict() for rec in Rss().get_rss_history(rtype=mtype)]}
 
     @staticmethod
-    def get_downloading():
+    def get_downloading(data = {}):
         """
         查询正在下载的任务
         """
+        dl_id = data.get("id")
+        force_list = data.get("force_list")
         MediaHander = Media()
         DownloaderHandler = Downloader()
-        torrents = DownloaderHandler.get_downloading_progress()
+        torrents = DownloaderHandler.get_downloading_progress(downloader_id=dl_id, force_list=bool(force_list))
+        
         for torrent in torrents:
             # 先查询下载记录，没有再识别
             name = torrent.get("name")
@@ -3777,6 +3855,16 @@ class WebAction:
         }
 
     @staticmethod
+    def truncate_transfer_history():
+        """
+        清空媒体整理历史记录
+        """
+        if FileTransfer().get_transfer_history_count() < 1:
+            return { "code": 0, "result": True }
+        FileTransfer().truncate_transfer_history_list()
+        return { "code": 0, "result": True }
+
+    @staticmethod
     def get_unknown_list():
         """
         查询所有未识别记录
@@ -3845,6 +3933,16 @@ class WebAction:
             "pageNum": PageNum,
             "currentPage": CurrentPage
         }
+
+    @staticmethod
+    def truncate_transfer_unknown(): 
+        """
+        清空媒体手动整理历史记录
+        """
+        if FileTransfer().get_transfer_unknown_count() < 1:
+            return { "code": 0, "result": True }
+        FileTransfer().truncate_transfer_unknown_list()
+        return { "code": 0, "result": True }
 
     @staticmethod
     def unidentification():
@@ -3925,7 +4023,7 @@ class WebAction:
         """
         查询所有用户
         """
-        user_list = User().get_users()
+        user_list = ProUser().get_users()
         Users = []
         for user in user_list:
             pris = str(user.PRIS).split(",")
@@ -4012,6 +4110,25 @@ class WebAction:
                                 for f in os.listdir("C:/")]
                 else:
                     dirs = [os.path.join("/", f) for f in os.listdir("/")]
+            elif d == "*SYNC-FOLDERS*":
+                sync_dirs = []
+                for id, conf in Sync().get_sync_path_conf().items():
+                    sync_dirs.append(conf["from"])
+                    sync_dirs.append(conf["to"])
+                dirs = list(set(sync_dirs))
+            elif d == "*DOWNLOAD-FOLDERS*":
+                dirs = [path.rstrip('/') for path in Downloader().get_download_visit_dirs()]
+            elif d == "*MEDIA-FOLDERS*":
+                media_dirs = []
+                movie_path = Config().get_config('media').get('movie_path')
+                tv_path = Config().get_config('media').get('tv_path')
+                anime_path = Config().get_config('media').get('anime_path')
+                unknown_path = Config().get_config('media').get('unknown_path')
+                if movie_path is not None: media_dirs.extend([path.rstrip('/') for path in movie_path])
+                if tv_path is not None: media_dirs.extend([path.rstrip('/') for path in tv_path])
+                if anime_path is not None: media_dirs.extend([path.rstrip('/') for path in anime_path])
+                if unknown_path is not None: media_dirs.extend([path.rstrip('/') for path in unknown_path])   
+                dirs = list(set(media_dirs))             
             else:
                 d = os.path.normpath(unquote(d))
                 if not os.path.isdir(d):
@@ -4060,6 +4177,93 @@ class WebAction:
             "data": r
         }
 
+    @staticmethod
+    def __get_filehardlinks(data):
+        """
+        获取文件硬链接
+        """            
+        def parse_hardlinks(hardlinks):
+            paths = []
+            for link in hardlinks:
+                paths.append([SystemUtils.shorten_path(link["file"], 'left', 2), link["file"], link["filepath"]])      
+            return paths
+        r = {}
+        try:
+            file = data.get("filepath")
+            direction = ""
+            hardlinks = []
+            # 获取所有硬链接的同步目录设置
+            sync_dirs = Sync().get_filehardlinks_sync_dirs()  
+            # 按设置遍历检查文件是否在同步目录内，只查找第一个匹配项，多余的忽略
+            for dir in sync_dirs:
+                if dir[0] and file.startswith(f"{dir[0]}/"):
+                    direction = '→'
+                    hardlinks = parse_hardlinks(SystemUtils().find_hardlinks(file=file, fdir=dir[1]))
+                    break
+                elif dir[1] and file.startswith(f"{dir[1]}/"):
+                    direction = '←'
+                    hardlinks = parse_hardlinks(SystemUtils().find_hardlinks(file=file, fdir=dir[0]))
+                    break     
+            r={
+                "filepath": file,  # 文件路径
+                "direction": direction,  # 同步方向
+                "hardlinks": hardlinks  # 同步链接，内容分别为缩略路径、文件路径、目录路径
+            }
+        except Exception as e:
+            ExceptionUtils.exception_traceback(e)
+            return {
+                "code": -1,
+                "message": '加载路径失败: %s' % str(e)
+            }
+        return {
+            "code": 0,
+            "count": len(r),
+            "data": r
+        }
+        
+    @staticmethod
+    def __get_dirhardlink(data):
+        """
+        获取同步目录硬链接
+        """            
+        r = {}
+        try:
+            path = data.get("dirpath")
+            direction = ""
+            hardlink = []
+            locating = False
+            # 获取所有硬链接的同步目录设置
+            sync_dirs = Sync().get_filehardlinks_sync_dirs()    
+            # 按设置遍历检查目录是否是同步目录或在同步目录内             
+            for dir in sync_dirs:
+                if dir[0] and (dir[0] == path or path.startswith(f"{dir[0]}/")):
+                    direction = '→'
+                    hardlink = dir[0].replace(dir[0], dir[1])
+                    locating = dir[2]
+                    break
+                elif dir[1] and (dir[1] == path or path.startswith(f"{dir[1]}/")):
+                    direction = '←'
+                    hardlink = dir[1].replace(dir[1], dir[0])
+                    locating = dir[2]
+                    break
+            r={
+                "dirpath": path,  # 同步目录路径
+                "direction": direction,  # 同步方向
+                "hardlink": hardlink,  # 同步链接，内容为配置中对应的目录或子目录
+                "locating": locating  # 自动定位
+            }
+        except Exception as e:
+            ExceptionUtils.exception_traceback(e)
+            return {
+                "code": -1,
+                "message": '加载路径失败: %s' % str(e)
+            }
+        return {
+            "code": 0,
+            "count": len(r),
+            "data": r
+        }
+        
     @staticmethod
     def __rename_file(data):
         """
@@ -4249,7 +4453,7 @@ class WebAction:
         """
         获取索引器
         """
-        return {"code": 0, "indexers": Indexer().get_user_indexer_dict()}
+        return {"code": 0, "indexers": Indexer().get_indexer_dict()}
 
     @staticmethod
     def __get_download_dirs(data):
@@ -4726,10 +4930,6 @@ class WebAction:
         """
         # 需要过滤的菜单
         ignore = []
-        # 查询最早加入PT站的时间, 如果不足一个月, 则隐藏刷流任务
-        first_pt_site = SiteUserInfo().get_pt_site_min_join_date()
-        if not first_pt_site or not StringUtils.is_one_month_ago(first_pt_site):
-            ignore.append('brushtask')
         # 获取可用菜单
         menus = current_user.get_usermenus(ignore=ignore)
         return {
@@ -4757,20 +4957,9 @@ class WebAction:
             site = data.get("site")
             params = data.get("params")
         else:
-            UserSiteAuthParams = SystemConfig().get(SystemConfigKey.UserSiteAuthParams)
-            if UserSiteAuthParams:
-                site = UserSiteAuthParams.get("site")
-                params = UserSiteAuthParams.get("params")
-            else:
-                return {"code": 1, "msg": "参数错误"}
-        state, msg = User().check_user(site, params)
+            site, params = None, {}
+        state, msg = ProUser().check_user(site, params)
         if state:
-            # 保存认证数据
-            SystemConfig().set(key=SystemConfigKey.UserSiteAuthParams,
-                               value={
-                                   "site": site,
-                                   "params": params
-                               })
             return {"code": 0, "msg": "认证成功"}
         return {"code": 1, "msg": f"{msg or '认证失败，请检查合作站点账号是否正常！'}"}
 
@@ -4845,8 +5034,29 @@ class WebAction:
         """
         获取下载器
         """
+        def add_is_default(dl_conf, defualt_id):
+            dl_conf["is_default"] = str(dl_conf["id"]) == defualt_id
+            return dl_conf
+        
         did = data.get("did")
-        return {"code": 0, "detail": Downloader().get_downloader_conf(did=did)}
+        downloader = Downloader()
+        resp = downloader.get_downloader_conf(did=did)
+        default_dl_id = downloader.default_downloader_id
+
+        if did:
+            """
+              单个下载器 conf
+            """
+            return {"code": 0, "detail": add_is_default(copy.deepcopy(resp), default_dl_id) if resp else None}
+        else:
+            """
+              所有下载器 conf
+            """
+            confs = copy.deepcopy(resp)
+            for key in confs:
+                add_is_default(confs[key], default_dl_id)
+
+            return {"code": 0, "detail": confs}
 
     @staticmethod
     def __test_downloader(data):
