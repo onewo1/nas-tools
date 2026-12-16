@@ -1,5 +1,5 @@
 # 只服务 dev 分支：把 dev 代码构建成 Docker Hub 上的 dev 镜像
-# 产物仅推送 docker.io/<DOCKERHUB_USERNAME>/nas-tools-dev（latest + dev-<版本>），不打 GHCR、不发 Release
+# 产物仅推送 docker.io/<DOCKERHUB_USERNAME>/nas-tools-dev（latest + 版本号），不打 GHCR、不发 Release
 name: Build Docker Image (dev)
 
 on:
@@ -68,7 +68,7 @@ jobs:
           push: true
           tags: |
             docker.io/${{ env.DOCKERHUB_USERNAME }}/nas-tools-dev:latest
-            docker.io/${{ env.DOCKERHUB_USERNAME }}/nas-tools-dev:dev-${{ steps.version.outputs.app_version }}
+            docker.io/${{ env.DOCKERHUB_USERNAME }}/nas-tools-dev:${{ steps.version.outputs.app_version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -76,4 +76,4 @@ jobs:
         if: env.DOCKERHUB_TOKEN != ''
         run: |
           echo "已推送到 docker.io/${DOCKERHUB_USERNAME}/nas-tools-dev:latest"
-          echo "同时打上版本标签：dev-${{ steps.version.outputs.app_version }}"
+          echo "同时打上版本标签：${{ steps.version.outputs.app_version }}"
