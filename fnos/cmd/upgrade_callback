@@ -1,0 +1,15 @@
+#!/bin/bash
+# 升级后：保留原有配置与数据，程序会自动执行数据库结构升级
+set -u
+
+if [ -f "${TRIM_APPDEST}/nas-tools" ]; then
+    chmod 755 "${TRIM_APPDEST}/nas-tools" 2>/dev/null || true
+fi
+
+# 旧版本可能把配置放在 target 内，迁移到 etc 目录
+if [ ! -f "${TRIM_PKGETC}/config.yaml" ] && [ -f "${TRIM_APPDEST}/config/config.yaml" ]; then
+    mkdir -p "${TRIM_PKGETC}"
+    cp "${TRIM_APPDEST}/config/config.yaml" "${TRIM_PKGETC}/config.yaml"
+fi
+
+exit 0

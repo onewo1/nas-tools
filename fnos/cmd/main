@@ -1,0 +1,94 @@
+#!/bin/bash
+# NAStool 飞牛 fnOS 运行控制脚本
+# 由应用中心调用：main start | stop | status
+set -u
+
+APP_DIR="${TRIM_APPDEST}"
+CONF_DIR="${TRIM_PKGETC}"
+VAR_DIR="${TRIM_PKGVAR}"
+CONF_FILE="${CONF_DIR}/config.yaml"
+PID_FILE="${VAR_DIR}/nastools.pid"
+LOG_FILE="${VAR_DIR}/nastools.log"
+BIN="${APP_DIR}/nas-tools"
+PORT="${TRIM_SERVICE_PORT:-3000}"
+ERRLOG="${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $*" >> "${LOG_FILE}"
+}
+
+is_running() {
+    [ -f "${PID_FILE}" ] || return 1
+    local pid
+    pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+    [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null
+}
+
+do_start() {
+    mkdir -p "${CONF_DIR}" "${VAR_DIR}"
+    if is_running; then
+        log_msg "already running"
+        return 0
+    fi
+    if [ ! -x "${BIN}" ]; then
+        echo "程序文件缺失或不可执行：${BIN}" > "${ERRLOG}"
+        return 1
+    fi
+
+    # 首次启动时由程序按内置模板生成 config.yaml，这里只保证目录存在
+    cd "${APP_DIR}" || return 1
+    log_msg "starting (conf=${CONF_FILE} port=${PORT})"
+    NASTOOL_CONFIG="${CONF_FILE}" PORT="${PORT}" nohup "${BIN}" >> "${LOG_FILE}" 2>&1 &
+    echo $! > "${PID_FILE}"
+
+    local i
+    for i in $(seq 1 5); do
+        sleep 1
+        if is_running; then
+            log_msg "started pid=$(cat "${PID_FILE}") port=${PORT}"
+            return 0
+        fi
+    done
+
+    echo "NAStool 启动失败，请查看日志：${LOG_FILE}" > "${ERRLOG}"
+    log_msg "start failed"
+    return 1
+}
+
+do_stop() {
+    if is_running; then
+        local pid i
+        pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+        log_msg "stopping pid=${pid}"
+        kill -TERM "${pid}" 2>/dev/null
+        for i in $(seq 1 15); do
+            kill -0 "${pid}" 2>/dev/null || break
+            sleep 1
+        done
+        kill -KILL "${pid}" 2>/dev/null
+    fi
+    # 兜底清理残留进程
+    pkill -f "${BIN}" 2>/dev/null
+    rm -f "${PID_FILE}"
+    log_msg "stopped"
+    return 0
+}
+
+case "${1:-}" in
+    start)
+        do_start
+        ;;
+    stop)
+        do_stop
+        ;;
+    status)
+        if is_running; then
+            exit 0
+        fi
+        exit 3
+        ;;
+    *)
+        echo "用法: $0 {start|stop|status}" >&2
+        exit 1
+        ;;
+esac

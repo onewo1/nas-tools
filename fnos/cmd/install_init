@@ -1,0 +1,4 @@
+#!/bin/bash
+# 安装前检查
+set -u
+exit 0

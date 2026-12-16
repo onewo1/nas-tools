@@ -1,0 +1,10 @@
+#!/bin/bash
+# 卸载前：停止服务
+set -u
+
+MAIN_CMD="/var/apps/${TRIM_APPNAME}/cmd/main"
+if [ -x "${MAIN_CMD}" ]; then
+    "${MAIN_CMD}" stop >/dev/null 2>&1 || true
+fi
+
+exit 0

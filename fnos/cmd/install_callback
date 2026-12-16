@@ -1,0 +1,17 @@
+#!/bin/bash
+# 安装后初始化：准备配置/数据目录与可执行权限
+set -u
+
+mkdir -p "${TRIM_PKGETC}" "${TRIM_PKGVAR}" "${TRIM_PKGTMP}"
+
+if [ -f "${TRIM_APPDEST}/nas-tools" ]; then
+    chmod 755 "${TRIM_APPDEST}/nas-tools" 2>/dev/null || true
+fi
+
+# 内置配置模板就位（程序首次启动会按模板生成 ${TRIM_PKGETC}/config.yaml）
+if [ ! -f "${TRIM_APPDEST}/config/config.yaml" ] && [ -f "${TRIM_APPDEST}/config.yaml" ]; then
+    mkdir -p "${TRIM_APPDEST}/config"
+    cp "${TRIM_APPDEST}/config.yaml" "${TRIM_APPDEST}/config/config.yaml"
+fi
+
+exit 0

@@ -1,0 +1,11 @@
+#!/bin/bash
+# 配置变更后：重启服务让新配置生效（端口由 manifest 固定为 3000，此处只处理进程重启）
+set -u
+
+MAIN_CMD="/var/apps/${TRIM_APPNAME}/cmd/main"
+if [ -x "${MAIN_CMD}" ]; then
+    "${MAIN_CMD}" stop >/dev/null 2>&1 || true
+    "${MAIN_CMD}" start >/dev/null 2>&1 || true
+fi
+
+exit 0
