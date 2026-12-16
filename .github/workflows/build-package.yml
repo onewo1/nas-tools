@@ -325,8 +325,8 @@ jobs:
 
   # 群晖套件：复用上面已编译好的 Linux 二进制，按架构各打一个 .spk
   synology:
-    # amd64 必须先成功；arm64 失败时只出 x86_64 包，不整块跳过
-    needs: [linux-amd64]
+    # amd64 决定是否出 x86_64 包；arm64 成功才追加 armv8 包，失败不阻塞
+    needs: [linux-amd64, linux-arm64]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-22.04
     name: Synology SPK
