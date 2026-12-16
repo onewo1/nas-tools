@@ -36,6 +36,9 @@ jobs:
           echo "app_version=${app_version}" >> "$GITHUB_OUTPUT"
           echo "Detected version: ${app_version}"
 
+      - name: Check version consistency
+        run: python3 scripts/bump_version.py --check
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
