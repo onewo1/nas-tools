@@ -1,4 +1,5 @@
-# 只服务 dev 分支：dev 上构建 beta 镜像，不参与 main 的正式发布
+# 只服务 dev 分支：把 dev 代码构建成 Docker Hub 上的 dev 镜像
+# 产物仅推送 docker.io/<DOCKERHUB_USERNAME>/nas-tools:dev，不打 GHCR、不发 Release
 name: Build Docker Image (dev)
 
 on:
@@ -22,13 +23,17 @@ jobs:
     # 手动触发时若选了其它分支也直接跳过
     if: ${{ github.ref == 'refs/heads/dev' }}
     runs-on: ubuntu-latest
-    name: Build and push image (beta)
-    permissions:
-      contents: read
-      packages: write
+    name: Build and push image (dev)
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Read app version
+        id: version
+        run: |
+          app_version=$(sed -ne "s/APP_VERSION\s*=\s*'v\(.*\)'/\1/gp" version.py)
+          echo "app_version=${app_version}" >> "$GITHUB_OUTPUT"
+          echo "Detected version: ${app_version}"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -36,14 +41,15 @@ jobs:
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Login to GHCR
+      - name: Login to Docker Hub
+        if: env.DOCKERHUB_TOKEN != ''
         uses: docker/login-action@v3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ env.DOCKERHUB_TOKEN }}
 
-      - name: Build and push to GHCR
+      - name: Build and push to Docker Hub
+        if: env.DOCKERHUB_TOKEN != ''
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -53,22 +59,16 @@ jobs:
             linux/arm64
           build-args: |
             GIT_BRANCH=${{ github.ref_name }}
+            CACHEBUST=${{ github.sha }}
           push: true
           tags: |
-            ghcr.io/${{ github.repository }}:beta
+            docker.io/${{ env.DOCKERHUB_USERNAME }}/nas-tools:dev
+            docker.io/${{ env.DOCKERHUB_USERNAME }}/nas-tools:dev-${{ steps.version.outputs.app_version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Login to Docker Hub
-        if: env.DOCKERHUB_TOKEN != ''
-        uses: docker/login-action@v3
-        with:
-          username: ${{ env.DOCKERHUB_USERNAME }}
-          password: ${{ env.DOCKERHUB_TOKEN }}
-
-      - name: Mirror image to Docker Hub
+      - name: Summary
         if: env.DOCKERHUB_TOKEN != ''
         run: |
-          docker buildx imagetools create \
-            -t "${DOCKERHUB_USERNAME}/nas-tool:latest-beta" \
-            "ghcr.io/${{ github.repository }}:beta"
+          echo "已推送到 docker.io/${DOCKERHUB_USERNAME}/nas-tools:dev"
+          echo "同时打上版本标签：dev-${{ steps.version.outputs.app_version }}"
