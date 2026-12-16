@@ -34,6 +34,16 @@
 - [x] 持续更新索引站点
 - [x] 更多功能请查阅 [版本发布](https://github.com/onewo1/nas-tools/releases)  更新日志 
 
+### 版本号维护
+
+`version.py` 里的 `APP_VERSION` 是唯一版本来源，镜像 tag、六平台产物文件名、SPK 版本与 Release tag 都由 CI 跟随它生成。升版本只需一条命令，会自动同步 Dockerfile 头注释与 README 里的版本号：
+
+```bash
+python scripts/bump_version.py 3.3.16    # 升到 3.3.16
+python scripts/bump_version.py -n 3.3.16 # 只预览，不写文件
+python scripts/bump_version.py --check   # 一致性自检，不一致时退出码 1
+```
+
 ## 安装
 ### 1、Docker
 ```
