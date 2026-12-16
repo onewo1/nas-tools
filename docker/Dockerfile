@@ -88,7 +88,10 @@ ENV S6_SERVICES_GRACETIME=30000 \
     UMASK=000 \
     WORKDIR="/nas-tools"
 WORKDIR ${WORKDIR}
-RUN mkdir ${HOME} \
+# 缓存破坏点：git clone 层必须随每次提交重建，否则会复用构建缓存里的旧源码
+ARG CACHEBUST=0
+RUN echo "build: ${CACHEBUST}" \
+    && mkdir ${HOME} \
     && addgroup -S nt -g 911 \
     && adduser -S nt -G nt -h ${HOME} -s /bin/bash -u 911 \
     && python_ver=$(python3 -V | awk '{print $2}') \

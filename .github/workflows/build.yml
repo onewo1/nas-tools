@@ -59,6 +59,7 @@ jobs:
             linux/arm64
           build-args: |
             GIT_BRANCH=${{ github.ref_name }}
+            CACHEBUST=${{ github.sha }}
           push: true
           tags: |
             ghcr.io/${{ github.repository }}:latest
