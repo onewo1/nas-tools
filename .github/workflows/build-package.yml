@@ -185,17 +185,20 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Build in container
-        run: |
-          mkdir -p rootfs
-          docker buildx build \
-            --platform linux/arm64 \
-            --file ./package/builder/Dockerfile \
-            --build-arg TARGETARCH=arm64 \
-            --cache-from type=gha,scope=arm64-glibc \
-            --cache-to type=gha,mode=max,scope=arm64-glibc \
-            --output type=local,dest=./rootfs \
-            .
-          ls -lh rootfs
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./package/builder/Dockerfile
+          platforms: linux/arm64
+          build-args: |
+            TARGETARCH=arm64
+          outputs: type=local,dest=./rootfs
+          # 用官方 action 才能拿到 GitHub 缓存凭据，纯 run 步骤里 --cache-from 不生效
+          cache-from: type=gha,scope=arm64-glibc
+          cache-to: type=gha,mode=max,scope=arm64-glibc
+
+      - name: List output
+        run: ls -lh rootfs
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -249,17 +252,19 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Build in container
-        run: |
-          mkdir -p rootfs
-          docker buildx build \
-            --platform linux/arm64 \
-            --file ./package/builder/alpine.Dockerfile \
-            --build-arg TARGETARCH=arm64 \
-            --cache-from type=gha,scope=arm64-musl \
-            --cache-to type=gha,mode=max,scope=arm64-musl \
-            --output type=local,dest=./rootfs \
-            .
-          ls -lh rootfs
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./package/builder/alpine.Dockerfile
+          platforms: linux/arm64
+          build-args: |
+            TARGETARCH=arm64
+          outputs: type=local,dest=./rootfs
+          cache-from: type=gha,scope=arm64-musl
+          cache-to: type=gha,mode=max,scope=arm64-musl
+
+      - name: List output
+        run: ls -lh rootfs
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
