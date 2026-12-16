@@ -452,14 +452,14 @@ jobs:
           V=${{ steps.version.outputs.app_version }}
           mkdir -p out
           # 单个平台失败不影响其余产物发布
-          cp artifacts/windows/nas-tools.exe          "out/nastool_win_v${V}.exe"        || echo "WARN: windows 缺失"
-          cp artifacts/linux-amd64/nas-tools          "out/nastool_linux_amd64_v${V}"    || echo "WARN: linux-amd64 缺失"
-          cp artifacts/linux-arm64/nas-tools          "out/nastool_linux_arm64_v${V}"    || echo "WARN: linux-arm64 缺失"
-          cp artifacts/linux-musl-amd64/nas-tools     "out/nastool_linux_musl_amd64_v${V}" || echo "WARN: musl-amd64 缺失"
-          cp artifacts/linux-musl-arm64/nas-tools     "out/nastool_linux_musl_arm64_v${V}" || echo "WARN: musl-arm64 缺失"
-          cp artifacts/macos/nas-tools                "out/nastool_macos_v${V}"          || echo "WARN: macos 缺失"
+          cp artifacts/windows/nas-tools.exe          "out/nastools_win_v${V}.exe"        || echo "WARN: windows 缺失"
+          cp artifacts/linux-amd64/nas-tools          "out/nastools_linux_amd64_v${V}"    || echo "WARN: linux-amd64 缺失"
+          cp artifacts/linux-arm64/nas-tools          "out/nastools_linux_arm64_v${V}"    || echo "WARN: linux-arm64 缺失"
+          cp artifacts/linux-musl-amd64/nas-tools     "out/nastools_linux_musl_amd64_v${V}" || echo "WARN: musl-amd64 缺失"
+          cp artifacts/linux-musl-arm64/nas-tools     "out/nastools_linux_musl_arm64_v${V}" || echo "WARN: musl-arm64 缺失"
+          cp artifacts/macos/nas-tools                "out/nastools_macos_v${V}"          || echo "WARN: macos 缺失"
           cp artifacts/synology/*.spk                 "out/"                             || echo "WARN: spk 缺失"
-          chmod +x out/nastool_linux_* 2>/dev/null || true
+          chmod +x out/nastools_linux_* 2>/dev/null || true
           ls -lh out
 
       - name: Upload to Release

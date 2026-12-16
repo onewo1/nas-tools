@@ -53,9 +53,9 @@ nohup python3 run.py &
 ```
 
 ### 3、可执行文件运行
-仅支持python3.10版本，先从tag下载对应的可执行文件，打开终端，例如下载的是macos版本，文件名为：nastool_macos_v3.3.13：
+仅支持python3.10版本，先从tag下载对应的可执行文件，打开终端，例如下载的是macos版本，文件名为：nastools_macos_v3.3.14：
 ```bash
-mv nastool_macos_v3.3.13 nastools
+mv nastools_macos_v3.3.14 nastools
 chmod +x nastools
 // macos 12以上需要去隐私-安全性，允许任意开发者
 ./nastools（如果需要不在终端输出执行：./nastool &> /dev/null）
