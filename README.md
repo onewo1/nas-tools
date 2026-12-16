@@ -9,7 +9,7 @@
 
 ## 项目说明
 
-1）本项目是个人维护分支，源码基于 [hsuyelin/nas-tools](https://github.com/hsuyelin/nas-tools) （上游基线 3.3.13），当前版本 v3.3.15；  
+1）本项目是个人维护分支，源码基于 [hsuyelin/nas-tools](https://github.com/hsuyelin/nas-tools) 演进而来，当前版本 v3.3.15；  
 2）代码仓库：https://github.com/onewo1/nas-tools ，镜像仓库：https://hub.docker.com/r/vanke3/nas-tools ；  
 3）本项目提交的修复和需求皆为开源，参考时请注明出处；  
 4）使用本项目请尽量保持低调，尽可能不在交流群或者频道传播，自己使用即可；  
@@ -17,7 +17,7 @@
 
 ## 开发路线及官方原版新增内容
 
-当前版本 v3.3.15（上游基线 3.3.13）
+当前版本 v3.3.15
 
 [更新记录](https://github.com/onewo1/nas-tools/releases)
 
