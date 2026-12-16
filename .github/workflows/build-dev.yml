@@ -1,0 +1,71 @@
+name: Build Docker Image (dev)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev
+    paths:
+      - version.py
+      - .github/workflows/build-dev.yml
+      - package_list.txt
+      - requirements.txt
+      - docker/Dockerfile
+
+env:
+  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || 'vanke3' }}
+  DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    name: Build and push image (beta)
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push to GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: |
+            linux/amd64
+            linux/arm64
+          build-args: |
+            GIT_BRANCH=${{ github.ref_name }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:beta
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Login to Docker Hub
+        if: env.DOCKERHUB_TOKEN != ''
+        uses: docker/login-action@v3
+        with:
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ env.DOCKERHUB_TOKEN }}
+
+      - name: Mirror image to Docker Hub
+        if: env.DOCKERHUB_TOKEN != ''
+        run: |
+          docker buildx imagetools create \
+            -t "${DOCKERHUB_USERNAME}/nas-tool:latest-beta" \
+            "ghcr.io/${{ github.repository }}:beta"
