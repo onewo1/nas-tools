@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - master
+      - dev
     paths:
       - version.py
       - .github/workflows/build-package.yml
@@ -517,7 +518,8 @@ jobs:
     # 等所有产出 artifact 的 job 结束（含慢的 arm64 系列），缺失的产物自动跳过；
     # 有 !cancelled() 兜底，任一平台失败也不会整块跳过
     needs: [windows, linux-amd64, linux-arm64, linux-amd64-musl, linux-arm64-musl, synology, fnos]
-    if: ${{ !cancelled() }}
+    # dev 分支只验证能否打包成功，不上传 Release；合并到 main 后才正式发版
+    if: ${{ !cancelled() && (github.ref_name == 'main' || github.ref_name == 'master') }}
     runs-on: ubuntu-latest
     name: Attach to Release
     permissions:
