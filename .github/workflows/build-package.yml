@@ -406,8 +406,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    # 只等最核心、稳定的两个平台；其余平台产物存在就一起发，缺失就跳过
-    needs: [windows, linux-amd64, synology]
+    # 等所有产出 artifact 的 job 结束（含慢的 arm64 系列），缺失的产物自动跳过；
+    # 有 !cancelled() 兜底，任一平台失败也不会整块跳过
+    needs: [windows, linux-amd64, linux-arm64, linux-amd64-musl, linux-arm64-musl, synology]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     name: Attach to Release
