@@ -18,7 +18,7 @@ RUN apk add --no-cache --virtual .build-deps \
     && pip install -r https://raw.githubusercontent.com/onewo1/nas-tools/${GIT_BRANCH}/requirements.txt \
     && apk del --purge .build-deps \
     && rm -rf /tmp/* /root/.cache /var/cache/apk/*
-COPY --chmod=755 ./rootfs /
+COPY --chmod=755 docker/rootfs /
 FROM scratch AS APP
 ARG GIT_BRANCH=dev
 COPY --from=Builder / /
