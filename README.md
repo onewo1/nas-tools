@@ -1,16 +1,16 @@
 # NAS媒体库管理工具
 
-[![GitHub stars](https://img.shields.io/github/stars/onewo1/nas-tools?style=plastic)](https://github.com/onewo1/nas-tools/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/onewo1/nas-tools?style=plastic)](https://github.com/onewo1/nas-tools/network/members)
-[![GitHub issues](https://img.shields.io/github/issues/onewo1/nas-tools?style=plastic)](https://github.com/onewo1/nas-tools/issues)
-[![GitHub license](https://img.shields.io/github/license/onewo1/nas-tools?style=plastic)](https://github.com/onewo1/nas-tools/blob/main/LICENSE.md)
-[![Docker pulls](https://img.shields.io/docker/pulls/vanke3/nas-tools?style=plastic)](https://hub.docker.com/r/vanke3/nas-tools)
-[![Platform](https://img.shields.io/badge/platform-amd64/arm64-pink?style=plastic)](https://hub.docker.com/r/vanke3/nas-tools)
+[![GitHub stars](https://img.shields.io/github/stars/vankeops/nas-tools?style=plastic)](https://github.com/vankeops/nas-tools/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/vankeops/nas-tools?style=plastic)](https://github.com/vankeops/nas-tools/network/members)
+[![GitHub issues](https://img.shields.io/github/issues/vankeops/nas-tools?style=plastic)](https://github.com/vankeops/nas-tools/issues)
+[![GitHub license](https://img.shields.io/github/license/vankeops/nas-tools?style=plastic)](https://github.com/vankeops/nas-tools/blob/main/LICENSE.md)
+[![Docker pulls](https://img.shields.io/docker/pulls/vankeops/nas-tools?style=plastic)](https://hub.docker.com/r/vankeops/nas-tools)
+[![Platform](https://img.shields.io/badge/platform-amd64/arm64-pink?style=plastic)](https://hub.docker.com/r/vankeops/nas-tools)
 
 ## 项目说明
 
 1）本项目是个人维护分支，源码基于 [hsuyelin/nas-tools](https://github.com/hsuyelin/nas-tools) 演进而来，当前版本 v3.3.15；  
-2）代码仓库：https://github.com/onewo1/nas-tools ，镜像仓库：https://hub.docker.com/r/vanke3/nas-tools ；  
+2）代码仓库：https://github.com/vankeops/nas-tools ，镜像仓库：https://hub.docker.com/r/vankeops/nas-tools ；  
 3）本项目提交的修复和需求皆为开源，参考时请注明出处；  
 4）使用本项目请尽量保持低调，尽可能不在交流群或者频道传播，自己使用即可；  
 5）欢迎任何形式的 pr，请尽量将 pr 内容描述清楚；  
@@ -19,7 +19,7 @@
 
 当前版本 v3.3.15
 
-[更新记录](https://github.com/onewo1/nas-tools/releases)
+[更新记录](https://github.com/vankeops/nas-tools/releases)
 
 - [x] 支持Aria2/115/PikPak下载器
 - [x] 支持chromedriver114版本以上的谷歌浏览器
@@ -32,7 +32,7 @@
 - [x] 修复官方原版豆瓣同步方式近期动态与全量同步失效
 - [x] 修复官方原版高清空间签到cookies错误
 - [x] 持续更新索引站点
-- [x] 更多功能请查阅 [版本发布](https://github.com/onewo1/nas-tools/releases)  更新日志 
+- [x] 更多功能请查阅 [版本发布](https://github.com/vankeops/nas-tools/releases)  更新日志 
 
 ### 版本号维护
 
@@ -78,16 +78,16 @@ Kodi 没有媒体库服务端语义，因此不参与「媒体服务器」的入
 ## 安装
 ### 1、Docker
 ```
-docker pull vanke3/nas-tools:latest
+docker pull vankeops/nas-tools:latest
 ```
-教程见 [这里](https://github.com/onewo1/nas-tools/blob/main/docker/readme.md) 。
+教程见 [这里](https://github.com/vankeops/nas-tools/blob/main/docker/readme.md) 。
 
 如无法连接Github，注意不要开启自动更新开关(NASTOOL_AUTO_UPDATE=false)，将NASTOOL_CN_UPDATE设置为true可使用国内源加速安装依赖。
 
 ### 2、本地运行
 仅支持python3.10版本，需要预安装cython（python3 -m pip install Cython），如发现缺少依赖包需额外安装：
 ```
-git clone -b main https://github.com/onewo1/nas-tools
+git clone -b main https://github.com/vankeops/nas-tools
 python3 -m pip install --force-reinstall -r requirements.txt
 export NASTOOL_CONFIG="/xxx/config/config.yaml"
 nohup python3 run.py & 
