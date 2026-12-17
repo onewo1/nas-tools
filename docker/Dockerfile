@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # NAStool 3.3.15 自建镜像
-# 源码来源：https://github.com/onewo1/nas-tools
+# 源码来源：https://github.com/vankeops/nas-tools
 FROM alpine:3.17 AS Builder
 
 ARG S6_OVERLAY_VERSION=3.1.6.2
@@ -80,7 +80,7 @@ ENV S6_SERVICES_GRACETIME=30000 \
     NASTOOL_CN_UPDATE=true \
     NASTOOL_VERSION=${GIT_BRANCH} \
     PS1="\u@\h:\w \$ " \
-    REPO_URL="https://github.com/onewo1/nas-tools.git" \
+    REPO_URL="https://github.com/vankeops/nas-tools.git" \
     PYPI_MIRROR="https://pypi.tuna.tsinghua.edu.cn/simple" \
     ALPINE_MIRROR="mirrors.ustc.edu.cn" \
     PUID=0 \
