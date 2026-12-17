@@ -1,24 +1,67 @@
-FROM alpine AS Builder
-# 构建来源分支：dev 构建传 dev，可用 --build-arg GIT_BRANCH=xxx 覆盖
+# syntax=docker/dockerfile:1
+# dev 分支专用镜像构建文件，由 .github/workflows/build-dev.yml 使用
+# 与 docker/Dockerfile 保持同构，唯一差别是默认构建分支为 dev
+FROM alpine:3.17 AS Builder
+
+ARG S6_OVERLAY_VERSION=3.1.6.2
+ARG PYPI_MIRROR=https://pypi.tuna.tsinghua.edu.cn/simple
 ARG GIT_BRANCH=dev
-RUN apk add --no-cache --virtual .build-deps \
+
+# 依赖清单取自构建上下文，不依赖远端 raw 文件
+COPY requirements.txt package_list.txt /tmp/
+
+# 阶段 1：系统软件包
+RUN sed -i "s#dl-cdn.alpinelinux.org#mirrors.ustc.edu.cn#g" /etc/apk/repositories \
+    && apk add --no-cache --virtual .build-deps \
         libffi-dev \
         gcc \
         musl-dev \
         libxml2-dev \
         libxslt-dev \
-    && apk add --no-cache $(echo $(wget --no-check-certificate -qO- https://raw.githubusercontent.com/onewo1/nas-tools/${GIT_BRANCH}/package_list.txt)) \
-    && ln -sf /usr/bin/python3 /usr/bin/python \
-    && curl https://rclone.org/install.sh | bash \
-    && if [ "$(uname -m)" = "x86_64" ]; then ARCH=amd64; elif [ "$(uname -m)" = "aarch64" ]; then ARCH=arm64; fi \
-    && curl https://dl.min.io/client/mc/release/linux-${ARCH}/mc --create-dirs -o /usr/bin/mc \
-    && chmod +x /usr/bin/mc \
-    && pip install --upgrade pip setuptools wheel \
-    && pip install cython \
-    && pip install -r https://raw.githubusercontent.com/onewo1/nas-tools/${GIT_BRANCH}/requirements.txt \
-    && apk del --purge .build-deps \
-    && rm -rf /tmp/* /root/.cache /var/cache/apk/*
+    && apk add --no-cache \
+        xz \
+        unzip \
+        netcat-openbsd \
+        $(grep -v '^s6-overlay' /tmp/package_list.txt | xargs) \
+    && ln -sf /usr/bin/python3 /usr/bin/python
+
+# 阶段 2：rclone
+RUN set -eux; curl -fsSL https://rclone.org/install.sh | bash
+
+# 阶段 3：minio 客户端 mc（下载失败则跳过，仅影响 minio 传输模式）
+RUN set -eux; \
+    ARCH=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/'); \
+    if curl -fsSL "https://dl.min.io/client/mc/release/linux-${ARCH}/mc" -o /usr/bin/mc; then \
+        chmod +x /usr/bin/mc; \
+        echo "mc 安装成功"; \
+    else \
+        echo "WARN: mc 下载失败，已跳过（minio 传输模式将不可用）"; \
+        rm -f /usr/bin/mc; \
+    fi
+
+# 阶段 4：s6-overlay（官方 release，按架构下载）
+RUN set -eux; \
+    curl -fsSL -o /tmp/s6-noarch.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz"; \
+    curl -fsSL -o /tmp/s6-arch.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-$(uname -m).tar.xz"; \
+    tar -C / -Jxpf /tmp/s6-noarch.tar.xz; \
+    tar -C / -Jxpf /tmp/s6-arch.tar.xz
+
+# 阶段 5：pip 基础工具（锁定版本，新版 setuptools 编译不过部分老包）
+RUN set -eux; \
+    pip install --no-cache-dir "pip==23.0.1" "setuptools==67.6.1" "wheel==0.38.4" -i ${PYPI_MIRROR}; \
+    pip install --no-cache-dir "cython==0.29.36" -i ${PYPI_MIRROR}
+
+# 阶段 6：主程序依赖
+RUN set -eux; pip install --no-cache-dir -r /tmp/requirements.txt -i ${PYPI_MIRROR}
+
+# 阶段 7：feapder（原 third_party 子模块）
+RUN set -eux; pip install --no-cache-dir --no-deps -i ${PYPI_MIRROR} feapder
+
+# 阶段 8：清理编译依赖
+RUN set -eux; apk del --purge .build-deps; rm -rf /tmp/* /root/.cache /var/cache/apk/*
+
 COPY --chmod=755 docker/rootfs /
+
 FROM scratch AS APP
 ARG GIT_BRANCH=dev
 COPY --from=Builder / /
@@ -27,12 +70,13 @@ ENV S6_SERVICES_GRACETIME=30000 \
     S6_CMD_WAIT_FOR_SERVICES_MAXTIME=0 \
     S6_SYNC_DISKS=1 \
     HOME="/nt" \
+    NT_HOME="/nt" \
     TERM="xterm" \
     PATH=${PATH}:/usr/lib/chromium \
     LANG="C.UTF-8" \
     TZ="Asia/Shanghai" \
     NASTOOL_CONFIG="/config/config.yaml" \
-    NASTOOL_AUTO_UPDATE=true \
+    NASTOOL_AUTO_UPDATE=false \
     NASTOOL_CN_UPDATE=true \
     NASTOOL_VERSION=${GIT_BRANCH} \
     PS1="\u@\h:\w \$ " \
