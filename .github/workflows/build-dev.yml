@@ -12,7 +12,7 @@ on:
       - .github/workflows/build-dev.yml
       - package_list.txt
       - requirements.txt
-      - docker/Dockerfile
+      - docker/dev.Dockerfile
 
 env:
   DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || 'vanke3' }}
@@ -58,7 +58,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: docker/Dockerfile
+          file: docker/dev.Dockerfile
           platforms: |
             linux/amd64
             linux/arm64
