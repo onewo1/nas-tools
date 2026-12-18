@@ -99,12 +99,22 @@ hiddenimports += collect_local_submodules('app.plugins.modules._autosignin')
 def collect_datas():
     import os
     import guessit
-    datas = []
-    return [
+    datas = [
         (babelfish.__path__[0] + '/data', 'babelfish/data'),
         (guessit.__path__[0] + '/config', 'guessit/config'),
         (guessit.__path__[0] + '/data', 'guessit/data'),
     ]
+    # proces 是 cn2an 的依赖包，自带 data/province_city.yaml。
+    # 不显式收集的话，程序启动时会报
+    #   FileNotFoundError: .../proces/data/province_city.yaml
+    try:
+        import proces
+        _proces_data = os.path.join(list(proces.__path__)[0], 'data')
+        if os.path.isdir(_proces_data):
+            datas.append((_proces_data, 'proces/data'))
+    except Exception:
+        pass
+    return datas
 
 datas = collect_datas()
 # <<< END DATAS
