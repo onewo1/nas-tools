@@ -407,8 +407,23 @@ jobs:
             ( cd "$WORK/pkg" && tar -czf ../package.tgz . )
 
             # INFO 必须是 spk 中第一个条目
-            ( cd "$WORK" && tar -czf "${GITHUB_WORKSPACE}/out/nastools_${ARCH}_v${V}.spk" \
+            # 注意：SPK 外层必须是未压缩 tar（tar -cf），加了 -z 群晖安装器会认不出包
+            ( cd "$WORK" && tar -cf "${GITHUB_WORKSPACE}/out/nastools_${ARCH}_v${V}.spk" \
                 INFO package.tgz scripts conf PACKAGE_ICON.PNG PACKAGE_ICON_256.PNG )
+
+            # 结构自检：外层不得为 gzip（魔数 1f 8b），且 INFO 必须在首位
+            SPK="${GITHUB_WORKSPACE}/out/nastools_${ARCH}_v${V}.spk"
+            MAGIC=$(head -c 2 "$SPK" | od -An -tx1 | tr -d ' \n')
+            if [ "$MAGIC" = "1f8b" ]; then
+              echo "ERROR: ${SPK} 被 gzip 压缩了，群晖 SPK 必须是未压缩 tar（用 tar -cf，不要 -z）" >&2
+              exit 1
+            fi
+            FIRST=$(tar -tf "$SPK" | head -1)
+            if [ "$FIRST" != "INFO" ]; then
+              echo "ERROR: INFO 不是 SPK 首个条目（实际首条目: ${FIRST}）" >&2
+              exit 1
+            fi
+            echo "checked $(basename "$SPK"): 未压缩 tar，首条目为 INFO"
 
             echo "built nastools_${ARCH}_v${V}.spk"
           done
