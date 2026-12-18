@@ -44,6 +44,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install wheel "numpy==1.23.5" "pyparsing==3.0.9" "pyinstaller==$env:PYINSTALLER_VERSION"
           pip install -r requirements.txt
+          # setuptools 79+ 把 jaraco.text / backports.tarfile 拆成外部依赖，
+          # PyInstaller 5.x 的 pkg_resources 钩子收不全，产物启动会报
+          # ImportError: cannot import name 'tarfile' from 'backports'。
+          # 锁定 69.5.1（pkg_resources 自带依赖）可避免。
+          pip install "setuptools==69.5.1"
           # 注意：PowerShell 会把整个字符串当成一个包名，必须逐个展开
           foreach ($p in ($env:ALT_PACKAGES -split ' ')) {
             if ($p.Trim()) { pip install --no-deps $p.Trim() }
@@ -126,6 +131,9 @@ jobs:
           pip install wheel "pyinstaller==${PYINSTALLER_VERSION}"
           pip install -r requirements.txt
           pip install --no-deps ${ALT_PACKAGES}
+          # setuptools 79+ 会引入 jaraco.text/backports.tarfile 外部依赖，
+          # PyInstaller 5.x 收集不全导致产物启动崩溃，锁定 69.5.1
+          pip install "setuptools==69.5.1"
 
       - name: Prepare build tree
         run: |
@@ -297,6 +305,9 @@ jobs:
           pip install wheel "pyinstaller==${PYINSTALLER_VERSION}"
           pip install -r requirements.txt
           pip install --no-deps ${ALT_PACKAGES}
+          # setuptools 79+ 会引入 jaraco.text/backports.tarfile 外部依赖，
+          # PyInstaller 5.x 收集不全导致产物启动崩溃，锁定 69.5.1
+          pip install "setuptools==69.5.1"
 
       - name: Prepare build tree
         run: |
