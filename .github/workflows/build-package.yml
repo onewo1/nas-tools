@@ -1,12 +1,11 @@
 # 编译可执行文件（PyInstaller）并上传到 GitHub Release
-# 触发方式：push 到 main/master、或在 Actions 页面手动 Run workflow
+# 触发方式：push 到 master、或在 Actions 页面手动 Run workflow
 name: NAStool Package
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - main
       - master
       - dev
     paths:
@@ -16,6 +15,7 @@ on:
       - third_party.txt
       - package/**
       - fnos/**
+      - synology/**
 
 env:
   PYTHON_VERSION: '3.10'
