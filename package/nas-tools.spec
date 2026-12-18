@@ -1,5 +1,14 @@
 # -*- mode: python -*-
 
+# Python 3.10 的 urllib/parse.py 里有一句 `import ipaddress`，而 PyInstaller 只在
+# Python >= 3.11.4 时才把 ipaddress 放进 base_library.zip（见 PyInstaller/compat.py）。
+# 结果：3.10 打出来的 onefile 一启动就报
+#   ModuleNotFoundError: No module named 'ipaddress'
+#   ModuleNotFoundError: No module named 'pyimod02_importers'
+# 必须在 Analysis 之前把 ipaddress 补进 base 模块列表。
+from PyInstaller import compat as _pyi_compat
+_pyi_compat.PY3_BASE_MODULES.add('ipaddress')
+
 # <<< START ADDED PART
 from PyInstaller.building.build_main import Analysis, PYZ, EXE, COLLECT, BUNDLE, TOC
 import babelfish
