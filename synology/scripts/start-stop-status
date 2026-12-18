@@ -1,22 +1,44 @@
 #!/bin/sh
 # 群晖套件启动/停止/状态脚本
-# 参数：start | stop | status
+# 参数：start | stop | status | restart
+#
+# 说明：套件以 package 用户（nastools）运行，DSM 通过本脚本的返回码判断启停成败。
+#      启动后必须校验进程是否存活，失败时把日志尾部打到 stderr，
+#      否则 DSM 界面上只会显示「启动失败」而没有任何原因。
 
 PKG_NAME="nastools"
+PKG_USER="nastools"
 PKG_DIR="/var/packages/${PKG_NAME}/target"
 DATA_DIR="/var/packages/${PKG_NAME}/var"
 CONF_DIR="${DATA_DIR}/config"
 CONF_FILE="${CONF_DIR}/config.yaml"
 LOG_FILE="${DATA_DIR}/nastools.log"
 PID_FILE="${DATA_DIR}/nastools.pid"
+TMP_DIR="${DATA_DIR}/tmp"
 PORT=3000
 
+# 数据目录自愈：历史版本或升级安装可能留下 root 属主，包用户写不进去
+prepare_dirs() {
+    mkdir -p "${CONF_DIR}" "${TMP_DIR}" 2>/dev/null
+
+    # 以 root 调用（DSM 修复权限时会这样跑）时顺手修正属主
+    if [ "$(id -u)" = "0" ] && id "${PKG_USER}" >/dev/null 2>&1; then
+        chown -R "${PKG_USER}:${PKG_USER}" "${DATA_DIR}"
+    fi
+
+    touch "${LOG_FILE}" 2>/dev/null || \
+        echo "[nastools] 警告：无法写入日志 ${LOG_FILE}" >&2
+}
+
 start_service() {
-    mkdir -p "${CONF_DIR}"
+    prepare_dirs
 
     # 首次启动时把内置配置模板复制到数据目录
     if [ ! -f "${CONF_FILE}" ]; then
-        cp "${PKG_DIR}/config/config.yaml" "${CONF_FILE}"
+        if ! cp "${PKG_DIR}/config/config.yaml" "${CONF_FILE}" 2>/dev/null; then
+            echo "[nastools] 启动失败：无法创建 ${CONF_FILE}，请检查 ${DATA_DIR} 属主是否为 ${PKG_USER}" >&2
+            return 1
+        fi
         echo "[nastools] 已初始化配置文件：${CONF_FILE}"
     fi
 
@@ -26,12 +48,28 @@ start_service() {
         return 0
     fi
 
-    cd "${PKG_DIR}" || exit 1
+    cd "${PKG_DIR}" || return 1
+
+    # HOME/TMPDIR 必须可写：PyInstaller 单文件包运行时要解压到 TMPDIR
     NASTOOL_CONFIG="${CONF_FILE}" \
     PORT="${PORT}" \
+    HOME="${DATA_DIR}" \
+    TMPDIR="${TMP_DIR}" \
     nohup "${PKG_DIR}/nas-tools" >> "${LOG_FILE}" 2>&1 &
-    echo $! > "${PID_FILE}"
-    echo "[nastools] 已启动，PID=$(cat "${PID_FILE}")，端口 ${PORT}"
+    pid=$!
+    echo "${pid}" > "${PID_FILE}"
+
+    # 等 3 秒确认进程没有立刻退出；退出了就把原因打到 stderr
+    sleep 3
+    if ! kill -0 "${pid}" 2>/dev/null; then
+        rm -f "${PID_FILE}"
+        echo "[nastools] 启动失败：进程已退出，最近日志：" >&2
+        tail -n 30 "${LOG_FILE}" >&2
+        return 1
+    fi
+
+    echo "[nastools] 已启动，PID=${pid}，端口 ${PORT}"
+    return 0
 }
 
 stop_service() {
@@ -43,6 +81,7 @@ stop_service() {
     # 兜底清理残留进程
     pkill -f "${PKG_DIR}/nas-tools" 2>/dev/null
     echo "[nastools] 已停止"
+    return 0
 }
 
 status_service() {
@@ -53,11 +92,9 @@ status_service() {
 }
 
 case "$1" in
-    start)   start_service ;;
-    stop)    stop_service ;;
+    start)   start_service; exit $? ;;
+    stop)    stop_service; exit $? ;;
     status)  status_service ;;
-    restart) stop_service; sleep 1; start_service ;;
+    restart) stop_service; sleep 1; start_service; exit $? ;;
     *)       echo "用法: $0 {start|stop|status|restart}"; exit 1 ;;
 esac
-
-exit 0
