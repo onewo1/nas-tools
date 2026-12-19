@@ -873,6 +873,54 @@ class ModuleConf(object):
                 }
             }
         },
+        "kodi": {
+            "name": "Kodi",
+            "img_url": "../static/img/mediaserver/kodi.png",
+            "background": "bg-blue",
+            "test_command": "app.mediaserver.client.kodi|Kodi",
+            "config": {
+                "host": {
+                    "id": "kodi.host",
+                    "required": True,
+                    "title": "Kodi 地址",
+                    "tooltip": "配置Kodi所在设备的IP地址，如为https则需要增加https://前缀；Kodi需在 设置->服务->控制 中开启“允许通过HTTP远程控制”",
+                    "type": "text",
+                    "placeholder": "http://192.168.1.100"
+                },
+                "port": {
+                    "id": "kodi.port",
+                    "required": False,
+                    "title": "端口",
+                    "tooltip": "Kodi Web服务端口，默认8080；如地址中已包含端口可不填",
+                    "type": "text",
+                    "placeholder": "8080"
+                },
+                "username": {
+                    "id": "kodi.username",
+                    "required": False,
+                    "title": "用户名",
+                    "tooltip": "Kodi 设置->服务->控制 中配置的Web服务用户名，未开启认证可不填",
+                    "type": "text",
+                    "placeholder": ""
+                },
+                "password": {
+                    "id": "kodi.password",
+                    "required": False,
+                    "title": "密码",
+                    "tooltip": "Kodi 设置->服务->控制 中配置的Web服务密码，未开启认证可不填",
+                    "type": "password",
+                    "placeholder": ""
+                },
+                "path_mapping": {
+                    "id": "kodi.path_mapping",
+                    "required": False,
+                    "title": "路径映射",
+                    "tooltip": "把NAS上的文件路径转换为Kodi能访问的路径，格式：本机路径=Kodi路径，多条用英文逗号分隔，如 /vol1/media=smb://nas/media",
+                    "type": "text",
+                    "placeholder": "/vol1/media=smb://192.168.1.100/media"
+                }
+            }
+        },
     }
 
     # 索引器

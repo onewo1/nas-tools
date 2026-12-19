@@ -1,8 +1,19 @@
 #!/bin/sh
 # 安装后处理：准备数据目录与权限
+# 重要：套件以 package 用户（nastools）运行，而 postinst 由 root 执行。
+#      若不 chown，首次启动时包用户无法写入 config.yaml / 数据库 / 日志，
+#      进程会立刻退出，表现为「能安装但无法启动」。
 PKG_NAME="nastools"
+PKG_USER="nastools"
 DATA_DIR="/var/packages/${PKG_NAME}/var"
 
-mkdir -p "${DATA_DIR}/config"
-chmod 755 "${DATA_DIR}" "${DATA_DIR}/config"
+mkdir -p "${DATA_DIR}/config" "${DATA_DIR}/tmp"
+chmod 755 "${DATA_DIR}" "${DATA_DIR}/config" "${DATA_DIR}/tmp"
+
+if id "${PKG_USER}" >/dev/null 2>&1; then
+    chown -R "${PKG_USER}:${PKG_USER}" "${DATA_DIR}"
+else
+    echo "[nastools] 警告：用户 ${PKG_USER} 不存在，跳过 chown" >&2
+fi
+
 exit 0

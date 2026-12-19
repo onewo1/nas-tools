@@ -2,6 +2,7 @@ from flask import Blueprint, request
 from flask_restx import Api, reqparse, Resource
 
 from app.brushtask import BrushTask
+from app.mediaserver.client.kodi import Kodi
 from app.rsschecker import RssChecker
 from app.sites import Sites
 from app.utils import TokenCache
@@ -244,6 +245,102 @@ class ServiceRun(ClientResource):
         运行服务
         """
         return WebAction().api_action(cmd='sch', data=self.parser.parse_args())
+
+
+def _kodi_result(success, data=None, message=""):
+    return {
+        "code": 0 if success else -1,
+        "success": bool(success),
+        "message": message,
+        "data": data or {}
+    }
+
+
+@service.route('/kodi/status')
+class ServiceKodiStatus(ApiResource):
+    @staticmethod
+    def get():
+        """
+        Kodi 连接状态与当前播放信息（密钥认证）
+        """
+        kodi = Kodi()
+        return _kodi_result(True, {
+            "connected": kodi.get_status(),
+            "playing": kodi.get_playing_item()
+        })
+
+
+@service.route('/kodi/play')
+class ServiceKodiPlay(ApiResource):
+    parser = reqparse.RequestParser()
+    parser.add_argument('path', type=str, help='媒体文件路径', location='form', required=True)
+    parser.add_argument('position', type=int, help='起始播放秒数', location='form')
+
+    @service.doc(parser=parser)
+    def post(self):
+        """
+        推送媒体文件到 Kodi 播放（密钥认证）
+        """
+        args = self.parser.parse_args()
+        success = Kodi().play(args.get("path"), args.get("position"))
+        return _kodi_result(success, {"path": args.get("path")}, "已发送播放指令" if success else "播放指令发送失败")
+
+
+@service.route('/kodi/pause')
+class ServiceKodiPause(ApiResource):
+    parser = reqparse.RequestParser()
+    parser.add_argument('playerid', type=int, help='播放器ID，默认1', location='form')
+
+    @service.doc(parser=parser)
+    def post(self):
+        """
+        Kodi 播放/暂停切换（密钥认证）
+        """
+        args = self.parser.parse_args()
+        success = Kodi().play_pause(args.get("playerid") or 1)
+        return _kodi_result(success, {}, "已切换播放状态" if success else "操作失败")
+
+
+@service.route('/kodi/stop')
+class ServiceKodiStop(ApiResource):
+    parser = reqparse.RequestParser()
+    parser.add_argument('playerid', type=int, help='播放器ID，默认1', location='form')
+
+    @service.doc(parser=parser)
+    def post(self):
+        """
+        Kodi 停止播放（密钥认证）
+        """
+        args = self.parser.parse_args()
+        success = Kodi().stop(args.get("playerid") or 1)
+        return _kodi_result(success, {}, "已停止播放" if success else "操作失败")
+
+
+@service.route('/kodi/volume')
+class ServiceKodiVolume(ApiResource):
+    parser = reqparse.RequestParser()
+    parser.add_argument('volume', type=int, help='音量 0-100', location='form', required=True)
+
+    @service.doc(parser=parser)
+    def post(self):
+        """
+        Kodi 设置音量（密钥认证）
+        """
+        args = self.parser.parse_args()
+        success = Kodi().set_volume(args.get("volume"))
+        return _kodi_result(success, {"volume": args.get("volume")}, "音量已设置" if success else "操作失败")
+
+
+@service.route('/kodi/scan')
+class ServiceKodiScan(ApiResource):
+    @staticmethod
+    def post():
+        """
+        触发 Kodi 视频库扫描（密钥认证）
+        """
+        kodi = Kodi()
+        kodi.refresh_root_library()
+        return _kodi_result(True, {}, "已触发视频库扫描")
 
 
 @site.route('/statistics')
